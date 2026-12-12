@@ -2,9 +2,10 @@ import * as D from './store.js';
 import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, csv, openSheet, closeSheet, ico, accIcon } from './ui.js';
 import * as F from './forms.js';
 import { locale, word } from './i18n.js';
+import { glyph, tone, mark, badge, homeBlock, reportBlock } from './theme.js';
 
 const catOf = (id) => D.get(id);
-const catLabel = (id) => { const c = catOf(id); return c ? `${c.icon || ''} ${esc(D.catName(c))}` : '📦 من غير تصنيف'; };
+const catLabel = (id) => { const c = catOf(id); return c ? `${glyph(c)} ${esc(D.catName(c))}` : `${mark('📦', 'box')} من غير تصنيف`; };
 const accName = (id) => esc(D.get(id)?.name || '—');
 const pTag = (id) => `<span class="ptag pc-${esc(id)}">${esc(D.personName(id))}</span>`;
 const amt = (n, cls = '') => `<b class="num ${cls}">${money(n)}</b>`;
@@ -14,17 +15,18 @@ function top(title, { back = false, actions = '' } = {}) {
 }
 
 function txnRow(t) {
-  let icon, title, sub, cls;
+  let icon, hue = '', title, sub, cls;
   if (t.kind === 'transfer') {
-    icon = '🔁'; title = `تحويل: ${accName(t.accountId)} ← ${accName(t.toAccountId)}`; cls = 'tr';
+    icon = mark('🔁', 'swap'); title = `تحويل: ${accName(t.accountId)} ← ${accName(t.toAccountId)}`; cls = 'tr';
   } else {
     const c = catOf(t.categoryId);
-    icon = c?.icon || (t.kind === 'income' ? '➕' : '📦');
+    icon = c?.icon ? glyph(c) : mark(t.kind === 'income' ? '➕' : '📦', t.kind === 'income' ? 'plus' : 'box');
+    hue = c ? tone(c) : '';
     title = esc(t.note || D.catName(c) || (t.kind === 'income' ? 'دخل' : 'مصروف'));
     cls = t.kind === 'income' ? 'in' : 'out';
   }
   sub = [t.kind !== 'transfer' && t.note && catOf(t.categoryId) ? esc(D.catName(catOf(t.categoryId))) : '', t.kind !== 'transfer' ? accName(t.accountId) : '', t.place ? '📍' + esc(t.place) : ''].filter(Boolean).join(' · ');
-  return `<button class="item" data-txn="${t.id}"><span class="ic">${icon}</span><span class="grow"><span class="t">${title}</span><span class="s">${sub} ${pTag(t.personId)}</span></span><span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span></button>`;
+  return `<button class="item" data-txn="${t.id}"><span class="ic ${hue}">${icon}</span><span class="grow"><span class="t">${title}</span><span class="s">${sub} ${pTag(t.personId)}</span></span><span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span></button>`;
 }
 
 function taskRow(t) {
@@ -98,11 +100,12 @@ export function home(root) {
       <div><span>التزامات لسه</span><b class="num">${money(si.obl, { dec: 0 })}</b></div>
     </div>` : `<div class="hl">${who === 'all' ? 'ابدأ بإضافة حساباتكم' : 'مفيش حسابات صرف هنا'}</div><p class="muted2">${who === 'all' ? 'ضيف الكاش اللي معاك ومعاها والبنوك والكريدت، وهنحسبلكم تقدروا تصرفوا كام كل يوم.' : 'ضيف حساب (كاش أو بنك أو محفظة) ليه صاحب، أو اختار "الاتنين".'}</p><a class="btn acc" href="#accounts">ضيف حساب</a>`}
   </section>
+  ${homeBlock(cyc)}
 
   ${perOwner.length || owed ? `<section class="owners">${perOwner.map((x) => `<a href="#accounts" class="own pc-${x.o}"><span>${x.o === 'shared' ? 'مشترك' : 'مع ' + esc(D.personName(x.o))}</span><b class="num">${money(x.v, { dec: 0 })}</b></a>`).join('')}${owed > 0 ? `<a href="#accounts" class="own credit"><span>كريدت مستحق</span><b class="num">${money(owed, { dec: 0 })}</b></a>` : ''}</section>` : ''}
 
   ${siAll.pending.length ? `<section class="card"><div class="ch"><h2>التزامات الدورة دي</h2><a href="#obligations">الكل</a></div>
-    ${siAll.pending.slice(0, 4).map((p) => `<div class="item"><span class="ic">📅</span><span class="grow"><span class="t">${esc(p.o.name)}</span><span class="s ${p.date < D.today() ? 'bad' : ''}">${fmtDay(p.date)}${p.date < D.today() ? ' · متأخر' : ''}</span></span><span class="num">${money(p.o.amount, { dec: 0 })}</span><button class="btn sm" data-pay="${p.o.id}|${p.date}">ادفع</button></div>`).join('')}
+    ${siAll.pending.slice(0, 4).map((p) => `<div class="item"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(p.o.name)}</span><span class="s ${p.date < D.today() ? 'bad' : ''}">${fmtDay(p.date)}${p.date < D.today() ? ' · متأخر' : ''}</span></span><span class="num">${money(p.o.amount, { dec: 0 })}</span><button class="btn sm" data-pay="${p.o.id}|${p.date}">ادفع</button></div>`).join('')}
   </section>` : ''}
 
   <section class="card"><div class="ch"><h2>المهام الجاية</h2><a href="#tasks">الكل</a></div>
@@ -121,6 +124,7 @@ export function home(root) {
     ${recent.length ? recent.map(txnRow).join('') : '<p class="empty">لسه مفيش حركات</p>'}
   </section>`;
   bindLists(root);
+  root.querySelectorAll('[data-quick]').forEach((b) => (b.onclick = () => F.txnSheet({}, { kind: 'expense', categoryId: b.dataset.quick })));
   root.querySelector('#addTask').onclick = () => F.taskSheet();
   root.querySelectorAll('[data-who]').forEach((b) => (b.onclick = () => { localStorage.setItem('bitna_who', b.dataset.who); home(root); }));
 }
@@ -427,6 +431,7 @@ export function report(root) {
     ${from ? `<p class="muted2 center">${fmtDay(from)} – ${fmtDay(to || D.today())}${days > 0 ? ` · متوسط اليوم ${money(E / days, { dec: 0 })}` : ''}</p>` : ''}
     ${delta != null ? `<p class="muted2 center">${delta > 0 ? `صرفتوا ${delta}% أكتر من الفترة اللي قبلها` : delta < 0 ? `صرفتوا ${-delta}% أقل من الفترة اللي قبلها 👏` : 'نفس الفترة اللي قبلها'} (${money(prevE, { dec: 0 })})</p>` : ''}
   </section>
+  ${reportBlock(exp)}
   <section class="card"><div class="ch"><h2>حسب البند</h2></div>${group((t) => t.categoryId, (k) => catLabel(k))}</section>
   <section class="card"><div class="ch"><h2>حسب المكان</h2></div>${group((t) => t.place, (k) => (k ? '📍 ' + esc(k) : 'من غير مكان'))}</section>
   <section class="card"><div class="ch"><h2>حسب مين</h2></div>${group((t) => t.personId, (k) => esc(D.personName(k)))}</section>
@@ -449,7 +454,7 @@ export function obligationsView(root) {
   <section class="card">
   ${list.map((o) => {
     const occ = D.occurrences(o, c.start, c.end);
-    return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">📅</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.amount, { dec: 0 })}</span></button>
+    return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.amount, { dec: 0 })}</span></button>
       ${o.paused ? '' : `<div class="occ">${occ.map((d) => o.paid?.[d] ? `<button class="pill ok" data-unpay="${o.id}|${d}">✓ ${fmtDay(d)}</button>` : `<button class="pill ${d < D.today() ? 'bad' : ''}" data-pay="${o.id}|${d}">ادفع ${fmtDay(d)}</button>`).join('')}</div>`}</div>`;
   }).join('') || '<p class="empty">ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.</p>'}
   </section>`;
@@ -467,7 +472,7 @@ export function budgets(root) {
   const row = (x, label, cls = '') => {
     const v = spent.get(x.id) || 0;
     const pct = x.budget ? Math.min(100, (v / x.budget) * 100) : 0;
-    return `<button class="item col ${cls}" data-cat="${x.id}"><span class="row"><span class="ic">${x.icon || ''}</span><span class="grow t">${esc(label)}</span><span class="num">${money(v, { dec: 0 })}${x.budget ? ` <small class="muted">/ ${money(x.budget, { dec: 0 })}</small>` : ''}</span></span>${x.budget ? `<span class="track"><i class="${v > x.budget ? 'over' : 'bud'}" style="width:${pct}%"></i></span><span class="s">${v > x.budget ? `زيادة ${money(v - x.budget, { dec: 0 })}` : `باقي ${money(x.budget - v, { dec: 0 })}`}</span>` : ''}</button>`;
+    return `<button class="item col ${cls}" data-cat="${x.id}"><span class="row"><span class="ic ${tone(x)}">${glyph(x)}</span><span class="grow t">${esc(label)}</span><span class="num">${money(v, { dec: 0 })}${x.budget ? ` <small class="muted">/ ${money(x.budget, { dec: 0 })}</small>` : ''}</span></span>${x.budget ? `<span class="track"><i class="${v > x.budget ? 'over' : 'bud'}" style="width:${pct}%"></i></span><span class="s">${v > x.budget ? `زيادة ${money(v - x.budget, { dec: 0 })}` : `باقي ${money(x.budget - v, { dec: 0 })}`}</span>` : ''}</button>`;
   };
   const tree = (kind, draw) => {
     const groups = new Map();
@@ -478,7 +483,7 @@ export function budgets(root) {
     }
     return [...groups.entries()].map(([main, g]) => `<div class="tree">${g.own ? draw(g.own, word(main, g.own.ar), 'main') : `<div class="item main"><span class="grow t">${esc(word(main))}</span></div>`}${g.subs.map(([x, sub]) => draw(x, word(sub, x.ar), 'subcat')).join('')}</div>`).join('');
   };
-  const plain = (x, label, cls) => `<button class="item ${cls}" data-cat="${x.id}"><span class="ic">${x.icon || ''}</span><span class="grow t">${esc(label)}</span></button>`;
+  const plain = (x, label, cls) => `<button class="item ${cls}" data-cat="${x.id}"><span class="ic ${tone(x)}">${glyph(x)}</span><span class="grow t">${esc(label)}</span></button>`;
   const tb = D.sum(D.categories('expense').map((x) => x.budget));
   root.innerHTML = `
   ${top('البنود والميزانيات', { back: true, actions: `<button class="ib pri" id="add" aria-label="إضافة">${ico('plus')}</button>` })}

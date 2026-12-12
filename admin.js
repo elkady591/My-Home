@@ -1,6 +1,7 @@
 import * as D from './store.js';
 import * as L from './lock.js';
 import { lang, setLang } from './i18n.js';
+import { THEMES, theme, setTheme } from './theme.js';
 import { esc, money, CUR, toast, download, csv, parseCSV, confirmSheet, formData, fmtDay, ico } from './ui.js';
 import { num } from './forms.js';
 
@@ -284,6 +285,7 @@ export function settingsView(root, { onLock, onSignOut }) {
   const s = D.settings();
   const online = D.S.backend.mode === 'github';
   root.innerHTML = `${top('الإعدادات')}
+  <section class="card"><h2>الشكل</h2><div class="seg">${Object.entries(THEMES).map(([k, v]) => `<button type="button" data-theme-pick="${k}" class="${theme === k ? 'on' : ''}">${v}</button>`).join('')}</div><p class="muted small">تغيير الشكل بيتحفظ على الموبايل ده بس.</p></section>
   <section class="card"><h2>اللغة · Language</h2><div class="seg"><button type="button" data-lang="ar" class="${lang === 'ar' ? 'on' : ''}">العربية</button><button type="button" data-lang="en" class="${lang === 'en' ? 'on' : ''}">English</button></div></section>
   <form class="card" id="st">
     <h2>إحنا</h2>
@@ -314,6 +316,7 @@ export function settingsView(root, { onLock, onSignOut }) {
     toast('اتحفظ ✓');
   };
   root.querySelector('#sync')?.addEventListener('click', async () => { await D.S.backend.sync(); toast(document.body.dataset.sync === 'ok' ? 'اتزامن ✓' : 'ماتزامنش، اتأكد من النت'); });
+  root.querySelectorAll('[data-theme-pick]').forEach((b) => (b.onclick = () => { if (b.dataset.themePick !== theme) setTheme(b.dataset.themePick); }));
   root.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { if (b.dataset.lang !== lang) setLang(b.dataset.lang); }));
   root.querySelector('#lock').onclick = onLock;
   const again = () => settingsView(root, { onLock, onSignOut });

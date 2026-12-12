@@ -5,6 +5,7 @@ import * as V from './views.js';
 import * as A from './admin.js';
 import * as L from './lock.js';
 import { startTranslation } from './i18n.js';
+import './theme.js';
 import { txnSheet, taskSheet } from './forms.js';
 import { esc, toast, formData, sheetOpen, closeSheet, chips, ico } from './ui.js';
 

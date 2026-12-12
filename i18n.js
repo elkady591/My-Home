@@ -9,6 +9,14 @@ export function setLang(l) {
 
 // "§" stands for any text; it is put back in the same order (or "§2" first, "§1" second).
 const T = `
+الشكل|Appearance
+الأصلي|Original
+دواير|Circles
+مكعبات|Blocks
+دفتر|Notebook
+تغيير الشكل بيتحفظ على الموبايل ده بس.|The look is saved on this phone only.
+سجّل بدوسة|Tap to add
+صرف الفترة|Spent in this period
 المزامنة: §|Sync: §
 مهامكم ومشاويركم وفلوسكم في مكان واحد، بينكم انتم الاتنين.|Your tasks, errands and money in one place, just the two of you.
 مفتاح GitHub (Token)|GitHub token

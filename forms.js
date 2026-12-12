@@ -1,4 +1,5 @@
 import { word } from './i18n.js';
+import { glyph, tone, mark } from './theme.js';
 import * as D from './store.js';
 import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, chooseSheet, formData, chips, accIcon, ico } from './ui.js';
 
@@ -46,18 +47,18 @@ function mostUsed(kind) {
   for (const t of D.txns()) if (t.kind === kind && t.categoryId) n.set(t.categoryId, (n.get(t.categoryId) || 0) + 1);
   return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => D.get(id)).filter((c) => c && !c.deleted).slice(0, 8);
 }
-const subRow = (c, label, selected) => `<label class="subrow"><input type="radio" name="categoryId" value="${c.id}" ${c.id === selected ? 'checked' : ''}><span>${c.icon || ''} ${esc(label)}</span></label>`;
+const subRow = (c, label, selected) => `<label class="subrow"><input type="radio" name="categoryId" value="${c.id}" ${c.id === selected ? 'checked' : ''}><span class="${tone(c)}">${glyph(c)} ${esc(label)}</span></label>`;
 
 function catPicker(kind, selected) {
   const groups = catGroups(kind), used = mostUsed(kind);
   const current = D.get(selected);
   let open = current ? D.splitCat(current.name)[0] : used.length ? '★' : groups.find((g) => g.subs.length)?.main || groups[0]?.main;
   const panes = [];
-  if (used.length) panes.push({ key: '★', icon: '⭐', title: 'الأكتر استخداماً', rows: used.map((c) => [c, D.catName(c)]) });
-  for (const g of groups) panes.push({ key: g.main, icon: g.own?.icon || g.subs[0]?.c.icon || '🏷️', title: word(g.main, g.own?.ar), rows: [...(g.own ? [[g.own, g.subs.length ? 'عام' : word(g.main, g.own.ar)]] : []), ...g.subs.map((x) => [x.c, x.label])] });
+  if (used.length) panes.push({ key: '★', icon: mark('⭐', 'star'), title: 'الأكتر استخداماً', rows: used.map((c) => [c, D.catName(c)]) });
+  for (const g of groups) panes.push({ key: g.main, icon: glyph(g.own || g.subs[0].c) || '🏷️', tone: tone(g.own || g.subs[0].c), title: word(g.main, g.own?.ar), rows: [...(g.own ? [[g.own, g.subs.length ? 'عام' : word(g.main, g.own.ar)]] : []), ...g.subs.map((x) => [x.c, x.label])] });
   if (!panes.some((p) => p.key === open)) open = panes[0]?.key;
   // the selected radio must exist only once, so "most used" does not pre-check
-  return `<div class="cols"><div class="mains">${panes.map((p, i) => `<button type="button" data-pane="${i}" class="${p.key === open ? 'on' : ''}"><i>${p.icon}</i><span>${esc(p.title)}</span></button>`).join('')}</div>
+  return `<div class="cols"><div class="mains">${panes.map((p, i) => `<button type="button" data-pane="${i}" class="${p.key === open ? 'on' : ''}"><i class="${p.tone || ''}">${p.icon}</i><span>${esc(p.title)}</span></button>`).join('')}</div>
     <div class="subs">${panes.map((p, i) => `<div data-of="${i}" ${p.key === open ? '' : 'hidden'}>${p.rows.map(([c, label]) => subRow(c, label, p.key === '★' ? '' : selected)).join('')}</div>`).join('')}</div></div>`;
 }
 const KEYS = ['AC', 'DEL', 'OK', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', '0', '.', '+'];
@@ -131,7 +132,7 @@ export function txnSheet(t = {}, preset = {}) {
 
     const kindNow = () => (f.dataset.kind === 'income' ? 'income' : 'expense');
     const chosenCat = () => D.get(f.querySelector('input[name=categoryId]:checked')?.value);
-    const showCat = () => { const c = chosenCat(); s.querySelector('#pickcat').textContent = c ? `${c.icon || ''} ${D.catName(c)}` : 'اختار'; };
+    const showCat = () => { const c = chosenCat(); s.querySelector('#pickcat').innerHTML = c ? `${glyph(c)} ${esc(D.catName(c))}` : 'اختار'; };
     const fillMains = () => { s.querySelector('#dl-mains').innerHTML = [...new Set(D.categories(kindNow()).map((c) => D.splitCat(c.name)[0]))].map((m) => `<option value="${esc(m)}">`).join(''); };
     showCat(); fillMains();
     s.querySelector('#pickcat').onclick = () => { pick.hidden = !pick.hidden; pad.hidden = true; };
