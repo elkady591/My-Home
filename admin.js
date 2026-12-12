@@ -1,0 +1,222 @@
+import * as D from './store.js';
+import { esc, money, CUR, toast, download, parseCSV, confirmSheet, formData, fmtDay } from './ui.js';
+import { num } from './forms.js';
+
+const top = (t) => `<header class="top"><a class="ib" href="#more" aria-label="رجوع">→</a><h1>${t}</h1><div class="acts"></div></header>`;
+
+// ================= AndroMoney import =================
+let imp = null;
+
+function guessKind(name) {
+  const n = name.toLowerCase();
+  if (/credit|visa|master|كريدت|فيزا|ائتمان/.test(n)) return 'credit';
+  if (/wallet|vodafone|فودافون|محفظ|instapay|انستا|etisalat|orange|we pay/.test(n)) return 'wallet';
+  if (/save|saving|توفير|شهاد|وديعة/.test(n)) return 'savings';
+  if (/bank|بنك|cib|nbe|qnb|hsbc|banque|misr|alex|adib|aaib|fab|الأهلي|مصر/.test(n)) return 'bank';
+  return 'cash';
+}
+function parseDate(s) {
+  s = String(s || '').trim();
+  let m = s.match(/^(\d{4})(\d{2})(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return null;
+}
+
+export function parseAndroMoney(text) {
+  const rows = parseCSV(text);
+  const hi = rows.findIndex((r) => r.some((c) => /^amount$|المبلغ/i.test(c.trim())));
+  if (hi < 0) throw new Error('مش لاقي عمود Amount في الملف. اتأكد إنه ملف CSV متصدّر من AndroMoney.');
+  const H = rows[hi].map((c) => c.trim().toLowerCase());
+  const col = (...res) => H.findIndex((h) => res.some((r) => r.test(h)));
+  const C = {
+    id: col(/^id$/), uid: col(/^uid$/), amount: col(/^amount$/, /المبلغ/), cat: col(/^category$/, /^التصنيف$|^الفئة$/),
+    sub: col(/sub.?category/, /الفرعي/), date: col(/^date$/, /التاريخ/),
+    out: col(/^expense/, /transfer out/, /^out$/, /مصروف|من حساب/), in: col(/^income/, /transfer in/, /^in$/, /دخل|إلى حساب/),
+    note: col(/^note/, /remark/, /ملاحظ/), payee: col(/payee|payer/, /المستلم/), project: col(/^project/, /مشروع/), currency: col(/^currency/, /العملة/),
+  };
+  if (C.date < 0 || (C.out < 0 && C.in < 0)) throw new Error('شكل الملف مختلف عن المتوقع. ابعت الملف لـ Claude يظبط الاستيراد عليه.');
+  const g = (r, i) => (i >= 0 ? (r[i] || '').trim() : '');
+  const out = [];
+  const opening = new Map();
+  const accts = new Map();
+  const cats = new Map();
+  let skipped = 0;
+  for (const r of rows.slice(hi + 1)) {
+    const amount = Math.abs(num(g(r, C.amount)));
+    const date = parseDate(g(r, C.date));
+    if (!(amount >= 0) || !date) { skipped++; continue; }
+    const from = g(r, C.out), to = g(r, C.in);
+    const cat = g(r, C.cat), sub = g(r, C.sub);
+    for (const a of [from, to]) if (a) accts.set(a, (accts.get(a) || 0) + 1);
+    if (/system/i.test(cat) || /init_amount/i.test(sub)) {
+      const a = to || from;
+      if (a) opening.set(a, (opening.get(a) || 0) + (to ? amount : -amount));
+      continue;
+    }
+    if (!amount) { skipped++; continue; }
+    let kind;
+    if (from && to) kind = 'transfer'; else if (from) kind = 'expense'; else if (to) kind = 'income'; else { skipped++; continue; }
+    const catName = kind === 'transfer' ? '' : (cat || 'تانية');
+    if (catName) cats.set(kind + '|' + catName, (cats.get(kind + '|' + catName) || 0) + 1);
+    const note = [sub && sub !== cat ? sub : '', g(r, C.note), g(r, C.project)].filter(Boolean).join(' · ');
+    out.push({ kind, amount, date, from, to, catName, note, place: g(r, C.payee), importId: 'am:' + (g(r, C.uid) || g(r, C.id) || `${date}|${amount}|${from}|${to}|${note}`) });
+  }
+  return { txns: out, accts: [...accts.keys()], opening, cats, skipped };
+}
+
+export function importView(root) {
+  root.innerHTML = `${top('استيراد من AndroMoney')}
+  <section class="card">
+    <h2>إزاي تطلّع الملف من AndroMoney</h2>
+    <ol class="steps"><li>افتح AndroMoney ← <b>الإعدادات</b> (أو More)</li><li>اختار <b>Backup / Restore</b> أو <b>Export</b></li><li>اختار <b>Export CSV</b> وابعت الملف لنفسك (إيميل أو درايف)</li><li>اختاره من هنا ⬇︎</li></ol>
+    <label class="btn pri full file"><input type="file" id="file" accept=".csv,text/csv,text/plain" hidden>اختار ملف CSV</label>
+  </section>
+  <div id="prev"></div>`;
+  root.querySelector('#file').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const buf = await file.arrayBuffer();
+    let text = new TextDecoder('utf-8').decode(buf);
+    if (text.includes('�')) text = new TextDecoder('windows-1256').decode(buf);
+    try { imp = parseAndroMoney(text); } catch (err) { root.querySelector('#prev').innerHTML = `<section class="card"><p class="bad">${esc(err.message)}</p></section>`; return; }
+    preview(root);
+  };
+  if (imp) preview(root);
+}
+
+function preview(root) {
+  const { txns, accts, opening, cats, skipped } = imp;
+  const existing = D.accounts();
+  const done = new Set(D.txns().map((t) => t.importId).filter(Boolean));
+  const fresh = txns.filter((t) => !done.has(t.importId));
+  const dates = txns.map((t) => t.date).sort();
+  const ownerOpts = (sel) => [...D.people().map((p) => [p.id, p.name]), ['shared', 'مشترك']].map(([v, l]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  root.querySelector('#prev').innerHTML = `
+  <section class="card">
+    <h2>لقيت في الملف</h2>
+    <p><b class="num">${txns.length}</b> حركة${dates.length ? ` من ${fmtDay(dates[0])} ${dates[0].slice(0, 4)} لـ ${fmtDay(dates.at(-1))} ${dates.at(-1).slice(0, 4)}` : ''}</p>
+    <p><b class="num">${accts.length}</b> حساب · <b class="num">${cats.size}</b> تصنيف${skipped ? ` · ${skipped} سطر مش مفهوم هيتساب` : ''}</p>
+    ${fresh.length < txns.length ? `<p class="muted">${txns.length - fresh.length} حركة متستوردة قبل كده ومش هتتكرر.</p>` : ''}
+  </section>
+  <section class="card"><h2>الحسابات</h2><p class="muted">اختار كل حساب يبقى إيه وبتاع مين، أو ادمجه في حساب موجود.</p>
+    ${accts.map((a, i) => {
+      const match = existing.find((x) => x.name.trim() === a.trim());
+      return `<div class="impacc" data-i="${i}"><b>${esc(a)}</b>${opening.has(a) ? ` <small class="muted">(رصيد بداية ${money(opening.get(a))})</small>` : ''}
+      <div class="grid3"><select name="target"><option value="">➕ حساب جديد</option>${existing.map((x) => `<option value="${x.id}" ${match?.id === x.id ? 'selected' : ''}>↪ ${esc(x.name)}</option>`).join('')}</select>
+      <select name="kind">${Object.entries(D.KINDS).map(([k, v]) => `<option value="${k}" ${guessKind(a) === k ? 'selected' : ''}>${v.icon} ${v.label}</option>`).join('')}</select>
+      <select name="owner">${ownerOpts(D.S.me)}</select></div></div>`;
+    }).join('')}
+  </section>
+  <button class="btn pri full" id="go">استورد ${fresh.length} حركة</button>
+  <p class="muted center" id="prog"></p>`;
+  root.querySelector('#go').onclick = async (ev) => {
+    ev.target.disabled = true;
+    const prog = root.querySelector('#prog');
+    prog.textContent = 'بيتشفّر ويترفع...';
+    const newItems = [];
+    // accounts
+    const accMap = new Map();
+    const owners = new Map();
+    root.querySelectorAll('.impacc').forEach((el) => {
+      const name = accts[+el.dataset.i];
+      const target = el.querySelector('[name=target]').value;
+      const owner = el.querySelector('[name=owner]').value;
+      if (target) { accMap.set(name, target); owners.set(name, D.get(target)?.owner || owner); return; }
+      const kind = el.querySelector('[name=kind]').value;
+      const id = D.uid();
+      newItems.push({ type: 'account', id, name, kind, owner, opening: opening.get(name) || 0, inSpend: ['cash', 'bank', 'wallet'].includes(kind), order: Date.now() });
+      accMap.set(name, id); owners.set(name, owner);
+    });
+    // categories
+    const catMap = new Map();
+    for (const c of D.categories()) catMap.set(c.kind + '|' + c.name.trim(), c.id);
+    for (const key of imp.cats.keys()) {
+      if (catMap.has(key)) continue;
+      const [kind, name] = key.split('|');
+      const id = D.uid();
+      newItems.push({ type: 'category', id, kind, name, icon: kind === 'income' ? '➕' : '🏷️', order: Date.now() });
+      catMap.set(key, id);
+    }
+    for (const t of fresh) {
+      const acc = t.kind === 'income' ? t.to : t.from;
+      const owner = owners.get(acc);
+      const o = { type: 'txn', kind: t.kind, amount: t.amount, date: t.date, accountId: accMap.get(acc), personId: owner && owner !== 'shared' ? owner : D.S.me, note: t.note, place: t.place, importId: t.importId, createdAt: Date.now() };
+      if (t.kind === 'transfer') o.toAccountId = accMap.get(t.to); else o.categoryId = catMap.get(t.kind + '|' + t.catName) || '';
+      newItems.push(o);
+    }
+    try {
+      await D.putMany(newItems, (n) => (prog.textContent = `اتجهز ${n} من ${newItems.length}...`));
+      imp = null;
+      toast(`اتستورد ${fresh.length} حركة ✓`);
+      location.hash = '#accounts';
+    } catch (err) {
+      console.error(err);
+      prog.textContent = 'حصلت مشكلة في الرفع: ' + err.message;
+      ev.target.disabled = false;
+    }
+  };
+}
+
+// ================= Backup =================
+export function backupView(root) {
+  root.innerHTML = `${top('نسخة احتياطية')}
+  <section class="card">
+    <h2>نزّل نسخة</h2>
+    <p class="muted">ملف فيه كل بياناتكم. <b>الملف ده مش متشفّر</b>، فخلّيه في مكان آمن ومتبعتوش لحد.</p>
+    <button class="btn pri full" id="dl">نزّل النسخة</button>
+  </section>
+  <section class="card">
+    <h2>رجّع من نسخة</h2>
+    <p class="muted">بيضيف اللي في الملف على البيانات الحالية (اللي ليه نفس الرقم بيتحدّث).</p>
+    <label class="btn full file"><input type="file" id="up" accept=".json,application/json" hidden>اختار ملف النسخة</label>
+  </section>`;
+  root.querySelector('#dl').onclick = () => {
+    download(`bitna-backup-${D.today()}.json`, JSON.stringify({ app: 'bitna', v: 1, at: new Date().toISOString(), items: D.allItems() }), 'application/json');
+  };
+  root.querySelector('#up').onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j.app !== 'bitna' || !Array.isArray(j.items)) throw new Error();
+      if (!(await confirmSheet(`ترجّع ${j.items.length} عنصر من النسخة؟`, 'رجّع', false))) return;
+      await D.putMany(j.items);
+      toast('اترجعت ✓');
+    } catch { toast('الملف ده مش نسخة من التطبيق'); }
+  };
+}
+
+// ================= Settings =================
+export function settingsView(root, { onLock, onSignOut }) {
+  const s = D.settings();
+  const online = D.S.backend.mode === 'github';
+  root.innerHTML = `${top('الإعدادات')}
+  <form class="card" id="st">
+    <h2>إحنا</h2>
+    ${s.people.map((p, i) => `<div class="field"><label>${i === 0 ? 'الاسم الأول' : 'الاسم التاني'}</label><input name="n${i}" value="${esc(p.name)}"></div>`).join('')}
+    <div class="field"><label>يوم القبض في الشهر</label><input name="payday" type="number" min="1" max="31" value="${s.payday || 1}"></div>
+    <p class="muted small">لو حد فيكم بيقبض أو بياخد مصروف البيت في يوم مختلف، اكتبه هنا (المصروف اليومي بتاعه هيتحسب لحد اليوم ده):</p>
+    <div class="grid2">${s.people.map((p, i) => `<div class="field"><label>يوم ${esc(p.name)}</label><input name="pd${i}" type="number" min="1" max="31" placeholder="زي فوق" value="${p.payday || ''}"></div>`).join('')}</div>
+    <button class="btn pri full">حفظ</button>
+  </form>
+  ${online ? `<section class="card"><h2>المزامنة</h2><p class="muted">البيانات في ريبو Private على GitHub، متشفّرة: <b dir="ltr">${esc(D.S.household.id)}</b></p><button class="btn full" id="sync">زامن دلوقتي</button></section>` : `<section class="card"><h2>وضع التجربة</h2><p class="muted">البيانات دلوقتي على الجهاز ده بس. عشان تبقى بينكم انتم الاتنين، اعمل خروج واتصل بـ GitHub.</p></section>`}
+  <section class="card">
+    <h2>الأمان</h2>
+    <p class="muted">كل بياناتكم متشفّرة على الموبايل قبل ما تترفع. من غير كلمة السر محدش يقدر يقراها، ولا حتى إحنا.</p>
+    <button class="btn full" id="lock">اقفل التطبيق على الجهاز ده</button>
+    <button class="btn danger full" id="out">خروج</button>
+  </section>`;
+  root.querySelector('#st').onsubmit = (e) => {
+    e.preventDefault();
+    const d = formData(e.target);
+    D.put({ ...s, type: 'settings', id: 'settings', people: s.people.map((p, i) => ({ ...p, name: d['n' + i] || p.name, payday: +d['pd' + i] ? Math.min(31, Math.max(1, +d['pd' + i])) : null })), payday: Math.min(31, Math.max(1, +d.payday || 1)) });
+    toast('اتحفظ ✓');
+  };
+  root.querySelector('#sync')?.addEventListener('click', async () => { await D.S.backend.sync(); toast(document.body.dataset.sync === 'ok' ? 'اتزامن ✓' : 'ماتزامنش، اتأكد من النت'); });
+  root.querySelector('#lock').onclick = onLock;
+  root.querySelector('#out').onclick = onSignOut;
+}

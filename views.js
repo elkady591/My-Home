@@ -1,0 +1,429 @@
+import * as D from './store.js';
+import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, csv, openSheet, closeSheet } from './ui.js';
+import * as F from './forms.js';
+
+const catOf = (id) => D.get(id);
+const catLabel = (id) => { const c = catOf(id); return c ? `${c.icon || ''} ${esc(c.name)}` : '📦 من غير تصنيف'; };
+const accName = (id) => esc(D.get(id)?.name || '—');
+const pTag = (id) => `<span class="ptag pc-${esc(id)}">${esc(D.personName(id))}</span>`;
+const amt = (n, cls = '') => `<b class="num ${cls}">${money(n)}</b>`;
+
+function top(title, { back = false, actions = '' } = {}) {
+  return `<header class="top">${back ? `<a class="ib" href="${back === true ? '#more' : back}" aria-label="رجوع">→</a>` : ''}<h1>${title}</h1><div class="acts">${actions}</div></header>`;
+}
+
+function txnRow(t) {
+  let icon, title, sub, cls;
+  if (t.kind === 'transfer') {
+    icon = '🔁'; title = `تحويل: ${accName(t.accountId)} ← ${accName(t.toAccountId)}`; cls = 'tr';
+  } else {
+    const c = catOf(t.categoryId);
+    icon = c?.icon || (t.kind === 'income' ? '➕' : '📦');
+    title = esc(t.note || c?.name || (t.kind === 'income' ? 'دخل' : 'مصروف'));
+    cls = t.kind === 'income' ? 'in' : 'out';
+  }
+  sub = [t.kind !== 'transfer' && t.note && catOf(t.categoryId) ? esc(catOf(t.categoryId).name) : '', t.kind !== 'transfer' ? accName(t.accountId) : '', t.place ? '📍' + esc(t.place) : ''].filter(Boolean).join(' · ');
+  return `<button class="item" data-txn="${t.id}"><span class="ic">${icon}</span><span class="grow"><span class="t">${title}</span><span class="s">${sub} ${pTag(t.personId)}</span></span><span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span></button>`;
+}
+
+function taskRow(t) {
+  const overdue = !t.done && t.due && t.due < D.today();
+  const meta = [pTag(t.assignee), t.place ? `<span>📍${esc(t.place)}</span>` : '', t.list ? `<span class="tag">${esc(t.list)}</span>` : '', t.due ? `<span class="${overdue ? 'bad' : ''}">📅 ${fmtDay(t.due)}</span>` : '', t.cost ? `<span>${money(t.cost)} ${CUR}</span>` : ''].join('');
+  return `<div class="item task ${t.done ? 'done' : ''}"><button class="cb" data-toggle="${t.id}" aria-label="تم">${t.done ? '✓' : ''}</button><button class="grow tbody" data-task="${t.id}"><span class="t">${esc(t.title)}</span><span class="s meta">${meta}</span></button></div>`;
+}
+
+function bars(rows, total, budgets = {}) {
+  if (!rows.length) return '<p class="empty">مفيش مصاريف في الفترة دي</p>';
+  return rows.map(([id, v]) => {
+    const b = budgets[id];
+    const pct = b ? Math.min(100, (v / b) * 100) : total ? (v / total) * 100 : 0;
+    const over = b && v > b;
+    return `<div class="bar"><div class="bl"><span>${catLabel(id)}</span><span class="num">${money(v, { dec: 0 })}${b ? ` <small class="muted">/ ${money(b, { dec: 0 })}</small>` : ''}</span></div><div class="track"><i class="${over ? 'over' : b ? 'bud' : ''}" style="width:${pct}%"></i></div></div>`;
+  }).join('');
+}
+
+function bindLists(root) {
+  root.querySelectorAll('[data-txn]').forEach((b) => (b.onclick = () => F.txnSheet(D.get(b.dataset.txn))));
+  root.querySelectorAll('[data-task]').forEach((b) => (b.onclick = () => F.taskSheet(D.get(b.dataset.task))));
+  root.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => F.toggleTask(b.dataset.toggle)));
+  root.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => { const [id, d] = b.dataset.pay.split('|'); F.payObligation(id, d); }));
+}
+
+// ================= HOME =================
+export function home(root) {
+  const me = D.people().find((p) => p.id === D.S.me);
+  const h = new Date().getHours();
+  const hi = h < 12 ? 'صباح الخير' : 'مساء الخير';
+  const who = spendWho();
+  const si = D.spendInfo(who);
+  const siAll = who === 'all' ? si : D.spendInfo('all');
+  const c = D.cycle();
+  const cyc = D.txns().filter((t) => t.kind === 'expense' && D.inRange(t, D.iso(c.start), D.iso(c.end)));
+  const cycTotal = D.sum(cyc.map((t) => t.amount));
+  const budgets = Object.fromEntries(D.categories('expense').filter((x) => x.budget).map((x) => [x.id, x.budget]));
+  const accs = D.accounts().filter((a) => !a.archived);
+  const owners = [...D.people().map((p) => p.id), 'shared'];
+  const perOwner = owners.map((o) => {
+    const l = accs.filter((a) => a.owner === o && a.kind !== 'credit');
+    return { o, v: D.sum(l.map(D.balance)), n: l.length };
+  }).filter((x) => x.n);
+  const owed = -D.sum(accs.filter((a) => a.kind === 'credit').map(D.balance));
+  const upcoming = D.tasks().filter((t) => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 4);
+  const recent = D.txns().sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
+  const daily = si.daily0;
+  const usedPct = daily > 0 ? Math.min(100, (si.spentToday / daily) * 100) : 100;
+
+  root.innerHTML = `
+  ${top(`${hi} يا ${esc(me?.name || '')}`, { actions: '<a class="ib" href="#more" aria-label="المزيد">☰</a>' })}
+  <p class="muted sub">${fmtFull(new Date())}</p>
+  <section class="hero">
+    <div class="whotabs">${whoOptions().map((o) => `<button data-who="${o.value}" class="${o.value === who ? 'on' : ''}">${esc(o.label)}</button>`).join('')}</div>
+    ${si.hasAccounts ? `
+    <div class="hl">${who === 'all' ? 'تقدروا تصرفوا النهارده' : who === 'shared' ? 'من الفلوس المشتركة تقدروا تصرفوا' : who === D.S.me ? 'تقدر تصرف النهارده' : `${esc(D.personName(who))} تقدر تصرف النهارده`}</div>
+    <div class="big num ${si.left < 0 ? 'neg' : ''}">${money(si.left, { dec: 0 })} <small>${CUR}</small></div>
+    <div class="muted2">اتصرف ${money(si.spentToday, { dec: 0 })} من ${money(Math.max(0, daily), { dec: 0 })} النهارده</div>
+    <div class="track light"><i style="width:${usedPct}%"></i></div>
+    <div class="muted2">باقي <b>${si.days}</b> يوم على القبض (${fmtDay(si.cycle.next)})</div>
+    <div class="mini">
+      <div><span>فلوس متاحة</span><b class="num">${money(si.liquid, { dec: 0 })}</b></div>
+      <div><span>التزامات لسه</span><b class="num">${money(si.obl, { dec: 0 })}</b></div>
+    </div>` : `<div class="hl">${who === 'all' ? 'ابدأ بإضافة حساباتكم' : 'مفيش حسابات صرف هنا'}</div><p class="muted2">${who === 'all' ? 'ضيف الكاش اللي معاك ومعاها والبنوك والكريدت، وهنحسبلكم تقدروا تصرفوا كام كل يوم.' : 'ضيف حساب (كاش أو بنك أو محفظة) ليه صاحب، أو اختار "الاتنين".'}</p><a class="btn acc" href="#accounts">ضيف حساب</a>`}
+  </section>
+
+  ${perOwner.length || owed ? `<section class="owners">${perOwner.map((x) => `<a href="#accounts" class="own pc-${x.o}"><span>${x.o === 'shared' ? 'مشترك' : 'مع ' + esc(D.personName(x.o))}</span><b class="num">${money(x.v, { dec: 0 })}</b></a>`).join('')}${owed > 0 ? `<a href="#accounts" class="own credit"><span>كريدت مستحق</span><b class="num">${money(owed, { dec: 0 })}</b></a>` : ''}</section>` : ''}
+
+  ${siAll.pending.length ? `<section class="card"><div class="ch"><h2>التزامات الدورة دي</h2><a href="#obligations">الكل</a></div>
+    ${siAll.pending.slice(0, 4).map((p) => `<div class="item"><span class="ic">📅</span><span class="grow"><span class="t">${esc(p.o.name)}</span><span class="s ${p.date < D.today() ? 'bad' : ''}">${fmtDay(p.date)}${p.date < D.today() ? ' · متأخر' : ''}</span></span><span class="num">${money(p.o.amount, { dec: 0 })}</span><button class="btn sm" data-pay="${p.o.id}|${p.date}">ادفع</button></div>`).join('')}
+  </section>` : ''}
+
+  <section class="card"><div class="ch"><h2>المهام الجاية</h2><a href="#tasks">الكل</a></div>
+    ${upcoming.length ? upcoming.map(taskRow).join('') : '<p class="empty">مفيش مهام مفتوحة 🎉</p>'}
+    <button class="btn ghost full" id="addTask">+ مهمة</button>
+  </section>
+
+  <section class="card"><div class="ch"><h2>الفلوس راحت فين</h2><span class="muted">${fmtDay(c.start)} – ${fmtDay(c.end)}</span></div>
+    <div class="total">إجمالي المصاريف <b class="num">${money(cycTotal, { dec: 0 })} ${CUR}</b></div>
+    ${bars(D.byCategory(cyc).slice(0, 6), cycTotal, budgets)}
+    <a class="btn ghost full" href="#report">التقرير الكامل</a>
+  </section>
+
+  <section class="card"><div class="ch"><h2>آخر الحركات</h2><a href="#txns">الكل</a></div>
+    ${recent.length ? recent.map(txnRow).join('') : '<p class="empty">لسه مفيش حركات</p>'}
+  </section>`;
+  bindLists(root);
+  root.querySelector('#addTask').onclick = () => F.taskSheet();
+  root.querySelectorAll('[data-who]').forEach((b) => (b.onclick = () => { localStorage.setItem('bitna_who', b.dataset.who); home(root); }));
+}
+
+function whoOptions() {
+  const opts = D.people().map((p) => ({ value: p.id, label: p.name }));
+  if (D.accounts().some((a) => !a.archived && D.isLiquid(a) && (a.owner || 'shared') === 'shared')) opts.push({ value: 'shared', label: 'المشترك' });
+  opts.push({ value: 'all', label: 'الاتنين' });
+  return opts;
+}
+export function spendWho() {
+  const w = localStorage.getItem('bitna_who') || D.S.me;
+  return whoOptions().some((o) => o.value === w) ? w : D.S.me;
+}
+
+// ================= ACCOUNTS =================
+export function accounts(root) {
+  const all = D.accounts();
+  const showArch = sessionStorage.getItem('bitna_arch') === '1';
+  const accs = all.filter((a) => showArch || !a.archived);
+  const groups = [...D.people().map((p) => ({ id: p.id, name: 'مع ' + p.name })), { id: 'shared', name: 'مشترك' }];
+  const assets = D.sum(accs.filter((a) => a.kind !== 'credit' && !a.archived).map(D.balance));
+  const owed = -D.sum(accs.filter((a) => a.kind === 'credit' && !a.archived).map(D.balance));
+  root.innerHTML = `
+  ${top('فلوسنا', { actions: '<button class="ib" id="tr" aria-label="تحويل">🔁</button><button class="ib pri" id="add" aria-label="حساب جديد">+</button>' })}
+  <section class="hero slim">
+    <div class="mini">
+      <div><span>معانا</span><b class="num">${money(assets, { dec: 0 })}</b></div>
+      <div><span>علينا (كريدت)</span><b class="num">${money(owed, { dec: 0 })}</b></div>
+      <div><span>الصافي</span><b class="num">${money(assets - owed, { dec: 0 })}</b></div>
+    </div>
+  </section>
+  ${groups.map((g) => {
+    const l = accs.filter((a) => (a.owner || 'shared') === g.id);
+    if (!l.length) return '';
+    return `<section class="card"><div class="ch"><h2><span class="dot pc-${g.id}"></span>${esc(g.name)}</h2><b class="num">${money(D.sum(l.filter((a) => a.kind !== 'credit').map(D.balance)), { dec: 0 })}</b></div>
+      ${l.map((a) => {
+        const b = D.balance(a);
+        const credit = a.kind === 'credit';
+        return `<button class="item ${a.archived ? 'arch' : ''}" data-acc="${a.id}"><span class="ic">${D.KINDS[a.kind]?.icon || '💰'}</span><span class="grow"><span class="t">${esc(a.name)}</span><span class="s">${D.KINDS[a.kind]?.label || ''}${credit && a.limit ? ` · متاح ${money(a.limit + b, { dec: 0 })}` : ''}${a.archived ? ' · مقفول' : ''}</span></span><span class="num ${b < 0 ? 'out' : ''}">${credit ? (b < 0 ? 'مستحق ' + money(-b) : money(b)) : money(b)}</span></button>`;
+      }).join('')}</section>`;
+  }).join('') || '<section class="card"><p class="empty">لسه مفيش حسابات. ابدأ بالكاش اللي معاك ومعاها، وبعدين البنوك والكريدت.</p></section>'}
+  ${all.some((a) => a.archived) ? `<button class="btn ghost full" id="arch">${showArch ? 'خبّي الحسابات المقفولة' : 'اعرض الحسابات المقفولة'}</button>` : ''}`;
+  root.querySelector('#add').onclick = () => F.accountSheet();
+  root.querySelector('#tr').onclick = () => F.txnSheet({}, { kind: 'transfer' });
+  root.querySelector('#arch')?.addEventListener('click', () => { sessionStorage.setItem('bitna_arch', showArch ? '0' : '1'); accounts(root); });
+  root.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => accountDetail(D.get(b.dataset.acc))));
+}
+
+function accountDetail(a) {
+  const b = D.balance(a);
+  const list = D.txns().filter((t) => t.accountId === a.id || t.toAccountId === a.id).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 30);
+  openSheet(`
+    <div class="ch"><h3>${D.KINDS[a.kind]?.icon || ''} ${esc(a.name)}</h3><button class="btn sm" id="edit">تعديل</button></div>
+    <p class="muted">${D.KINDS[a.kind]?.label} · ${a.owner === 'shared' ? 'مشترك' : esc(D.personName(a.owner))}</p>
+    <div class="total">${a.kind === 'credit' ? 'المستحق' : 'الرصيد'} <b class="num">${money(a.kind === 'credit' ? -b : b)} ${CUR}</b></div>
+    <div class="row gap"><button class="btn grow" id="exp">− مصروف</button><button class="btn grow" id="inc">+ دخل</button><button class="btn grow" id="trf">🔁 تحويل</button></div>
+    <h4>آخر الحركات</h4>
+    <div class="list">${list.length ? list.map(txnRow).join('') : '<p class="empty">مفيش حركات</p>'}</div>
+  `, (s) => {
+    s.querySelector('#edit').onclick = () => F.accountSheet(a);
+    s.querySelector('#exp').onclick = () => F.txnSheet({}, { kind: 'expense', accountId: a.id });
+    s.querySelector('#inc').onclick = () => F.txnSheet({}, { kind: 'income', accountId: a.id });
+    s.querySelector('#trf').onclick = () => F.txnSheet({}, { kind: 'transfer', accountId: a.id });
+    s.querySelectorAll('[data-txn]').forEach((x) => (x.onclick = () => F.txnSheet(D.get(x.dataset.txn))));
+  });
+}
+
+// ================= TRANSACTIONS =================
+export const txFilter = { period: 'cycle', from: '', to: '', kind: '', person: '', account: '', category: '', place: '', q: '' };
+
+export function periodRange(p, from, to) {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  const c = D.cycle();
+  switch (p) {
+    case 'cycle': return [D.iso(c.start), D.iso(c.end)];
+    case 'prevcycle': { const pc = D.cycle(D.addDays(c.start, -1)); return [D.iso(pc.start), D.iso(pc.end)]; }
+    case 'month': return [D.iso(new Date(y, m, 1)), D.iso(new Date(y, m + 1, 0))];
+    case 'prevmonth': return [D.iso(new Date(y, m - 1, 1)), D.iso(new Date(y, m, 0))];
+    case '3m': return [D.iso(new Date(y, m - 2, 1)), D.iso(new Date(y, m + 1, 0))];
+    case 'year': return [D.iso(new Date(y, 0, 1)), D.iso(new Date(y, 11, 31))];
+    case 'custom': return [from || '', to || ''];
+    default: return ['', ''];
+  }
+}
+export const PERIODS = { cycle: 'الدورة دي (من القبض للقبض)', prevcycle: 'الدورة اللي فاتت', month: 'الشهر ده', prevmonth: 'الشهر اللي فات', '3m': 'آخر 3 شهور', year: 'السنة دي', all: 'كل الوقت', custom: 'فترة مخصصة' };
+
+export function filterTxns(f) {
+  const [from, to] = periodRange(f.period, f.from, f.to);
+  const q = (f.q || '').toLowerCase();
+  return D.txns().filter((t) => D.inRange(t, from, to)
+    && (!f.kind || t.kind === f.kind)
+    && (!f.person || t.personId === f.person)
+    && (!f.account || t.accountId === f.account || t.toAccountId === f.account)
+    && (!f.category || (t.categoryId || '') === (f.category === '-' ? '' : f.category))
+    && (!f.place || t.place === f.place)
+    && (!q || [t.note, t.place, catOf(t.categoryId)?.name].some((x) => (x || '').toLowerCase().includes(q))));
+}
+
+function filterBar(f, { kinds = true } = {}) {
+  const opt = (v, l, sel) => `<option value="${esc(v)}" ${String(v) === String(sel) ? 'selected' : ''}>${l}</option>`;
+  return `<div class="filters">
+    <select name="period">${Object.entries(PERIODS).map(([k, v]) => opt(k, v, f.period)).join('')}</select>
+    ${f.period === 'custom' ? `<div class="grid2"><input type="date" name="from" value="${f.from}"><input type="date" name="to" value="${f.to}"></div>` : ''}
+    <details class="moref" ${['kind', 'person', 'account', 'category', 'place', 'q'].some((k) => (kinds || k !== 'kind') && f[k]) ? 'open' : ''}><summary>فلاتر أكتر${(() => { const n = ['kind', 'person', 'account', 'category', 'place', 'q'].filter((k) => (kinds || k !== 'kind') && f[k]).length; return n ? ` (${n})` : ''; })()}</summary>
+    <div class="grid2">
+      ${kinds ? `<select name="kind">${opt('', 'كل الأنواع', f.kind)}${opt('expense', 'مصاريف', f.kind)}${opt('income', 'دخل', f.kind)}${opt('transfer', 'تحويلات', f.kind)}</select>` : ''}
+      <select name="person">${opt('', 'الكل (مين)', f.person)}${D.people().map((p) => opt(p.id, esc(p.name), f.person)).join('')}${opt('both', 'الاتنين', f.person)}</select>
+      <select name="account">${opt('', 'كل الحسابات', f.account)}${D.accounts().map((a) => opt(a.id, esc(a.name), f.account)).join('')}</select>
+      <select name="category">${opt('', 'كل البنود', f.category)}${D.categories().map((c) => opt(c.id, `${c.icon || ''} ${esc(c.name)}`, f.category)).join('')}${opt('-', 'من غير تصنيف', f.category)}</select>
+      <select name="place">${opt('', 'كل الأماكن', f.place)}${D.knownPlaces().map((p) => opt(p, esc(p), f.place)).join('')}</select>
+      <input name="q" type="search" placeholder="بحث..." value="${esc(f.q)}">
+    </div></details>
+  </div>`;
+}
+
+function bindFilters(root, f, rerender) {
+  root.querySelectorAll('.filters [name]').forEach((el) => {
+    el.addEventListener(el.name === 'q' ? 'input' : 'change', () => { f[el.name] = el.value; rerender(); });
+  });
+}
+
+export function exportTxns(list, name) {
+  const KL = { expense: 'مصروف', income: 'دخل', transfer: 'تحويل' };
+  const rows = [['التاريخ', 'النوع', 'المبلغ', 'التصنيف', 'الحساب', 'لحساب', 'مين', 'المكان', 'ملاحظة']];
+  for (const t of [...list].sort((a, b) => a.date.localeCompare(b.date))) {
+    rows.push([t.date, KL[t.kind], t.kind === 'expense' ? -t.amount : t.amount, catOf(t.categoryId)?.name || '', D.get(t.accountId)?.name || '', D.get(t.toAccountId)?.name || '', D.personName(t.personId), t.place || '', t.note || '']);
+  }
+  download(name, csv(rows), 'text/csv;charset=utf-8');
+}
+
+export function txnsView(root) {
+  const f = txFilter;
+  const list = filterTxns(f).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+  const exp = D.sum(list.filter((t) => t.kind === 'expense').map((t) => t.amount));
+  const inc = D.sum(list.filter((t) => t.kind === 'income').map((t) => t.amount));
+  const shown = list.slice(0, 300);
+  const byDay = new Map();
+  for (const t of shown) { if (!byDay.has(t.date)) byDay.set(t.date, []); byDay.get(t.date).push(t); }
+  root.innerHTML = `
+  ${top('الحركات', { actions: '<button class="ib" id="xl" aria-label="Excel">⬇︎ Excel</button>' })}
+  ${filterBar(f)}
+  <section class="hero slim"><div class="mini">
+    <div><span>مصاريف</span><b class="num">${money(exp, { dec: 0 })}</b></div>
+    <div><span>دخل</span><b class="num">${money(inc, { dec: 0 })}</b></div>
+    <div><span>الفرق</span><b class="num">${money(inc - exp, { dec: 0, sign: true })}</b></div>
+  </div></section>
+  ${[...byDay.entries()].map(([d, l]) => `<section class="card day"><div class="ch"><h2>${fmtWeekday(d)} ${fmtDay(d)}</h2><span class="num muted">${money(-D.sum(l.filter((t) => t.kind === 'expense').map((t) => t.amount)), { dec: 0 })}</span></div>${l.map(txnRow).join('')}</section>`).join('') || '<section class="card"><p class="empty">مفيش حركات بالفلاتر دي</p></section>'}
+  ${list.length > shown.length ? `<p class="muted center">بيظهر أول ${shown.length} من ${list.length}. ضيّق الفلاتر أو نزّل Excel.</p>` : ''}`;
+  bindFilters(root, f, () => txnsView(root));
+  bindLists(root);
+  root.querySelector('#xl').onclick = () => exportTxns(list, `حركات-${D.today()}.csv`);
+}
+
+// ================= TASKS =================
+const tkFilter = { who: '', list: '', place: '', done: false };
+export function tasksView(root) {
+  const f = tkFilter;
+  const all = D.tasks();
+  const list = all.filter((t) => (f.done ? t.done : !t.done)
+    && (!f.who || t.assignee === f.who || (f.who !== 'both' && t.assignee === 'both'))
+    && (!f.list || (t.list || '') === (f.list === '-' ? '' : f.list))
+    && (!f.place || t.place === f.place))
+    .sort((a, b) => f.done ? (b.doneAt || 0) - (a.doneAt || 0) : (a.due || '9999').localeCompare(b.due || '9999') || (a.createdAt || 0) - (b.createdAt || 0));
+  const lists = D.knownLists();
+  const places = [...new Set(all.map((t) => t.place).filter(Boolean))].sort();
+  const cost = D.sum(list.map((t) => t.cost));
+  root.innerHTML = `
+  ${top('المهام والمشاوير', { actions: '<button class="ib pri" id="add" aria-label="مهمة جديدة">+</button>' })}
+  <div class="filters">
+    ${chips('who', [{ value: '', label: 'الكل' }, ...D.people().map((p) => ({ value: p.id, label: esc(p.name) })), { value: 'both', label: 'الاتنين' }], f.who)}
+    ${lists.length ? chips('list', [{ value: '', label: 'كل القوايم' }, ...lists.map((l) => ({ value: l, label: '🗂 ' + esc(l) })), { value: '-', label: 'من غير قايمة' }], f.list, 'scroll') : ''}
+    ${places.length ? chips('place', [{ value: '', label: 'كل الأماكن' }, ...places.map((p) => ({ value: p, label: '📍 ' + esc(p) }))], f.place, 'scroll') : ''}
+    ${chips('done', [{ value: '', label: 'لسه' }, { value: '1', label: 'خلصت' }], f.done ? '1' : '')}
+  </div>
+  <section class="card">
+    ${f.list && f.list !== '-' && cost ? `<div class="total">التكلفة المتوقعة لـ ${esc(f.list)} <b class="num">${money(cost, { dec: 0 })} ${CUR}</b></div>` : ''}
+    ${list.length ? list.map(taskRow).join('') : `<p class="empty">${f.done ? 'مفيش مهام خلصت لسه' : 'مفيش مهام هنا'}</p>`}
+  </section>`;
+  root.querySelectorAll('.filters input').forEach((el) => el.addEventListener('change', () => {
+    f[el.name] = el.name === 'done' ? el.value === '1' : el.value; tasksView(root);
+  }));
+  root.querySelector('#add').onclick = () => F.taskSheet({}, { list: f.list && f.list !== '-' ? f.list : '', place: f.place, assignee: f.who || D.S.me });
+  bindLists(root);
+}
+
+// ================= MORE =================
+export function more(root) {
+  const tiles = [
+    ['#report', '📊', 'التقارير', 'صرفتوا إيه وفين في أي فترة'],
+    ['#obligations', '📅', 'الالتزامات', 'إيجار، أقساط، جمعيات'],
+    ['#budgets', '🎯', 'البنود والميزانيات', 'حد لكل بند في الشهر'],
+    ['#wish', '🛍️', 'عايز أشتري', 'تساوي كام يوم من مصروفكم؟'],
+    ['#import', '📥', 'استيراد من AndroMoney', 'هات بياناتك القديمة'],
+    ['#backup', '💾', 'نسخة احتياطية', 'نزّل أو رجّع كل البيانات'],
+    ['#settings', '⚙️', 'الإعدادات', 'الأسماء، يوم القبض، الأمان'],
+  ];
+  root.innerHTML = `${top('المزيد', { back: '#home' })}<section class="tiles">${tiles.map(([h, i, t, s]) => `<a class="tile" href="${h}"><span class="ic">${i}</span><b>${t}</b><small>${s}</small></a>`).join('')}</section>`;
+}
+
+// ================= REPORT =================
+const rpFilter = { period: 'month', from: '', to: '', person: '', account: '', category: '', place: '', q: '', kind: 'expense' };
+export function report(root) {
+  const f = rpFilter;
+  const [from, to] = periodRange(f.period, f.from, f.to);
+  const list = filterTxns({ ...f, kind: '' });
+  const exp = list.filter((t) => t.kind === 'expense');
+  const inc = list.filter((t) => t.kind === 'income');
+  const E = D.sum(exp.map((t) => t.amount)), I = D.sum(inc.map((t) => t.amount));
+  // previous equal period for comparison
+  let prevE = null;
+  if (from && to) {
+    const len = D.daysBetween(D.parseISO(from), D.parseISO(to)) + 1;
+    const pTo = D.iso(D.addDays(D.parseISO(from), -1)), pFrom = D.iso(D.addDays(D.parseISO(from), -len));
+    prevE = D.sum(filterTxns({ ...f, kind: 'expense', period: 'custom', from: pFrom, to: pTo }).map((t) => t.amount));
+  }
+  const group = (key, label) => {
+    const m = new Map();
+    for (const t of exp) { const k = key(t) || ''; m.set(k, (m.get(k) || 0) + (+t.amount || 0)); }
+    const rows = [...m.entries()].sort((a, b) => b[1] - a[1]);
+    return rows.map(([k, v]) => `<div class="bar"><div class="bl"><span>${label(k)}</span><span class="num">${money(v, { dec: 0 })} <small class="muted">${E ? Math.round((v / E) * 100) : 0}%</small></span></div><div class="track"><i style="width:${E ? (v / E) * 100 : 0}%"></i></div></div>`).join('') || '<p class="empty">—</p>';
+  };
+  const days = from && to ? D.daysBetween(D.parseISO(from), D.parseISO(to < D.today() ? to : D.today())) + 1 : null;
+  const delta = prevE != null && prevE > 0 ? Math.round(((E - prevE) / prevE) * 100) : null;
+  root.innerHTML = `
+  ${top('التقارير', { back: true, actions: '<button class="ib" id="xl">⬇︎ Excel</button>' })}
+  ${filterBar(f, { kinds: false })}
+  <section class="hero slim">
+    <div class="mini">
+      <div><span>مصاريف</span><b class="num">${money(E, { dec: 0 })}</b></div>
+      <div><span>دخل</span><b class="num">${money(I, { dec: 0 })}</b></div>
+      <div><span>الفرق</span><b class="num">${money(I - E, { dec: 0, sign: true })}</b></div>
+    </div>
+    ${from ? `<p class="muted2 center">${fmtDay(from)} – ${fmtDay(to || D.today())}${days > 0 ? ` · متوسط اليوم ${money(E / days, { dec: 0 })}` : ''}</p>` : ''}
+    ${delta != null ? `<p class="muted2 center">${delta > 0 ? `صرفتوا ${delta}% أكتر من الفترة اللي قبلها` : delta < 0 ? `صرفتوا ${-delta}% أقل من الفترة اللي قبلها 👏` : 'نفس الفترة اللي قبلها'} (${money(prevE, { dec: 0 })})</p>` : ''}
+  </section>
+  <section class="card"><div class="ch"><h2>حسب البند</h2></div>${group((t) => t.categoryId, (k) => catLabel(k))}</section>
+  <section class="card"><div class="ch"><h2>حسب المكان</h2></div>${group((t) => t.place, (k) => (k ? '📍 ' + esc(k) : 'من غير مكان'))}</section>
+  <section class="card"><div class="ch"><h2>حسب مين</h2></div>${group((t) => t.personId, (k) => esc(D.personName(k)))}</section>
+  <section class="card"><div class="ch"><h2>حسب الحساب</h2></div>${group((t) => t.accountId, (k) => accName(k))}</section>
+  <section class="card"><div class="ch"><h2>أكبر 10 مصاريف</h2></div>${[...exp].sort((a, b) => b.amount - a.amount).slice(0, 10).map(txnRow).join('') || '<p class="empty">—</p>'}</section>`;
+  bindFilters(root, f, () => report(root));
+  bindLists(root);
+  root.querySelector('#xl').onclick = () => exportTxns(list, `تقرير-${from || 'كل'}-${to || D.today()}.csv`);
+}
+
+// ================= OBLIGATIONS =================
+export function obligationsView(root) {
+  const c = D.cycle();
+  const list = D.obligations().sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || a.name.localeCompare(b.name, 'ar'));
+  const WD = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+  const monthly = D.sum(list.filter((o) => !o.paused).map((o) => (o.freq === 'weekly' ? o.amount * 52 / 12 : o.amount)));
+  root.innerHTML = `
+  ${top('الالتزامات', { back: true, actions: '<button class="ib pri" id="add">+</button>' })}
+  <section class="hero slim"><div class="mini"><div><span>في الشهر تقريباً</span><b class="num">${money(monthly, { dec: 0 })}</b></div><div><span>لسه في الدورة دي</span><b class="num">${money(D.sum(D.pendingObligations(c).map((p) => p.o.amount)), { dec: 0 })}</b></div></div></section>
+  <section class="card">
+  ${list.map((o) => {
+    const occ = D.occurrences(o, c.start, c.end);
+    return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">📅</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.amount, { dec: 0 })}</span></button>
+      ${o.paused ? '' : `<div class="occ">${occ.map((d) => o.paid?.[d] ? `<button class="pill ok" data-unpay="${o.id}|${d}">✓ ${fmtDay(d)}</button>` : `<button class="pill ${d < D.today() ? 'bad' : ''}" data-pay="${o.id}|${d}">ادفع ${fmtDay(d)}</button>`).join('')}</div>`}</div>`;
+  }).join('') || '<p class="empty">ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.</p>'}
+  </section>`;
+  root.querySelector('#add').onclick = () => F.obligationSheet();
+  root.querySelectorAll('[data-ob]').forEach((b) => (b.onclick = () => F.obligationSheet(D.get(b.dataset.ob))));
+  root.querySelectorAll('[data-unpay]').forEach((b) => (b.onclick = () => { const [id, d] = b.dataset.unpay.split('|'); F.unpayObligation(id, d); toast('اتلغى الدفع'); }));
+  bindLists(root);
+}
+
+// ================= BUDGETS =================
+export function budgets(root) {
+  const c = D.cycle();
+  const exp = D.txns().filter((t) => t.kind === 'expense' && D.inRange(t, D.iso(c.start), D.iso(c.end)));
+  const spent = new Map(D.byCategory(exp));
+  const row = (x) => {
+    const v = spent.get(x.id) || 0;
+    const pct = x.budget ? Math.min(100, (v / x.budget) * 100) : 0;
+    return `<button class="item col" data-cat="${x.id}"><span class="row"><span class="ic">${x.icon || ''}</span><span class="grow t">${esc(x.name)}</span><span class="num">${money(v, { dec: 0 })}${x.budget ? ` <small class="muted">/ ${money(x.budget, { dec: 0 })}</small>` : ''}</span></span>${x.budget ? `<span class="track"><i class="${v > x.budget ? 'over' : 'bud'}" style="width:${pct}%"></i></span><span class="s">${v > x.budget ? `زيادة ${money(v - x.budget, { dec: 0 })}` : `باقي ${money(x.budget - v, { dec: 0 })}`}</span>` : ''}</button>`;
+  };
+  const tb = D.sum(D.categories('expense').map((x) => x.budget));
+  root.innerHTML = `
+  ${top('البنود والميزانيات', { back: true, actions: '<button class="ib pri" id="add">+</button>' })}
+  <p class="muted sub">الدورة: ${fmtDay(c.start)} – ${fmtDay(c.end)} · اضغط على أي بند عشان تحطله ميزانية</p>
+  ${tb ? `<section class="hero slim"><div class="mini"><div><span>الميزانية</span><b class="num">${money(tb, { dec: 0 })}</b></div><div><span>اتصرف</span><b class="num">${money(D.sum(exp.map((t) => t.amount)), { dec: 0 })}</b></div></div></section>` : ''}
+  <section class="card"><div class="ch"><h2>مصاريف</h2></div>${D.categories('expense').map(row).join('')}</section>
+  <section class="card"><div class="ch"><h2>دخل</h2></div>${D.categories('income').map((x) => `<button class="item" data-cat="${x.id}"><span class="ic">${x.icon || ''}</span><span class="grow t">${esc(x.name)}</span></button>`).join('')}</section>`;
+  root.querySelector('#add').onclick = () => F.categorySheet();
+  root.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => F.categorySheet(D.get(b.dataset.cat))));
+}
+
+// ================= WISH =================
+export function wish(root) {
+  const who = spendWho();
+  const si = D.spendInfo(who);
+  root.innerHTML = `
+  ${top('عايز أشتري', { back: true })}
+  <p class="muted sub">اكتب سعر الحاجة وهنقولك تساوي كام يوم من المصروف اليومي (${who === 'all' ? 'الاتنين' : esc(who === 'shared' ? 'المشترك' : D.personName(who))}). تقدر تغيّر الشخص من الرئيسية.</p>
+  <section class="card">
+    <div class="amount"><input id="price" inputmode="decimal" placeholder="السعر" autofocus><span>${CUR}</span></div>
+    <div id="res"></div>
+  </section>`;
+  const res = root.querySelector('#res');
+  const calc = () => {
+    const p = F.num(root.querySelector('#price').value);
+    if (!(p > 0)) { res.innerHTML = `<p class="muted center">مصروفكم اليومي دلوقتي: <b class="num">${money(si.daily0, { dec: 0 })}</b> ${CUR}</p>`; return; }
+    const days = si.daily0 > 0 ? p / si.daily0 : Infinity;
+    const after = (si.liquid - si.obl - p) / si.days;
+    res.innerHTML = `
+      <div class="wish-big">${isFinite(days) ? (days < 1 ? 'أقل من يوم' : `<span class="num">${Math.round(days * 10) / 10}</span> يوم`) : '—'}</div>
+      <p class="center">من مصروفكم اليومي (${money(si.daily0, { dec: 0 })} ${CUR})</p>
+      <div class="mini dark"><div><span>من الفلوس المتاحة</span><b class="num">${si.liquid > 0 ? Math.round((p / si.liquid) * 100) : 0}%</b></div><div><span>المصروف اليومي بعدها</span><b class="num ${after < 0 ? 'out' : ''}">${money(after, { dec: 0 })}</b></div></div>
+      <p class="center ${after < 0 ? 'bad' : 'muted'}">${after < 0 ? 'الفلوس مش هتكفي لحد القبض لو اشتريتها دلوقتي' : after < si.daily0 * 0.5 ? 'هتقلل مصروفكم اليومي للنص تقريباً، فكّر تأجلها لبعد القبض' : 'تمام، مش هتأثر كتير'}</p>`;
+  };
+  root.querySelector('#price').addEventListener('input', calc);
+  calc();
+}
