@@ -488,6 +488,7 @@ export function obligationsView(root) {
 
 // ================= BUDGETS =================
 export function budgets(root) {
+  const kind = sessionStorage.getItem('bitna_catkind') === 'income' ? 'income' : 'expense';
   const c = D.cycle();
   const exp = D.txns().filter((t) => t.kind === 'expense' && D.inRange(t, D.iso(c.start), D.iso(c.end)));
   const spent = D.withSubs(new Map(D.byCategory(exp.filter((t) => !t.noBudget))));
@@ -509,22 +510,24 @@ export function budgets(root) {
   const tb = D.sum(D.categories('expense').map((x) => x.budget));
   root.innerHTML = `
   ${top('البنود والميزانيات', { back: true, actions: `<button class="ib pri" id="add" aria-label="إضافة">${ico('plus')}</button>` })}
-  <p class="muted sub">الدورة: ${fmtDay(c.start)} – ${fmtDay(c.end)} · اضغط على أي بند عشان تحطله ميزانية</p>
+  <div class="seg">${[['expense', 'مصروف'], ['income', 'دخل']].map(([k, v]) => `<button data-kind="${k}" class="${k === kind ? 'on' : ''}">${v}</button>`).join('')}</div>
+  ${kind === 'income' ? `<p class="muted sub">اضغط على أي بند عشان تعدّله</p>
+  <section class="card">${tree('income', plain)}</section>` : `<p class="muted sub">الدورة: ${fmtDay(c.start)} – ${fmtDay(c.end)} · اضغط على أي بند عشان تحطله ميزانية</p>
   <section class="card"><div class="ch"><h2>ميزانية الشهر كله</h2></div>
     ${budgetBox(D.monthBudget())}
     <form id="mb" class="row gap"><input name="monthBudget" inputmode="decimal" placeholder="اكتب الحد (سيبه فاضي عشان تلغيه)" value="${D.settings().budget || ''}"><button class="btn sm">حفظ</button></form>
   </section>
   ${tb ? `<section class="hero slim"><div class="mini"><div><span>الميزانية</span><b class="num">${money(tb, { dec: 0 })}</b></div><div><span>اتصرف</span><b class="num">${money(D.sum(exp.map((t) => t.amount)), { dec: 0 })}</b></div></div></section>` : ''}
-  <section class="card"><div class="ch"><h2>مصاريف</h2></div>${tree('expense', row)}</section>
-  <section class="card"><div class="ch"><h2>دخل</h2></div>${tree('income', plain)}</section>`;
-  root.querySelector('#mb').onsubmit = (e) => {
+  <section class="card">${tree('expense', row)}</section>`}`;
+  root.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_catkind', b.dataset.kind); budgets(root); }));
+  if (kind === 'expense') root.querySelector('#mb').onsubmit = (e) => {
     e.preventDefault();
     const n = F.num(e.target.monthBudget.value);
     D.put({ ...D.settings(), type: 'settings', id: 'settings', budget: n > 0 ? n : null });
     toast(n > 0 ? 'اتحفظت الميزانية ✓' : 'اتلغت الميزانية');
     budgets(root);
   };
-  root.querySelector('#add').onclick = () => F.categorySheet();
+  root.querySelector('#add').onclick = () => F.categorySheet({ kind });
   root.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => F.categorySheet(D.get(b.dataset.cat))));
 }
 

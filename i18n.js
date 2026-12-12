@@ -224,6 +224,7 @@ const T = `
 متوقف|Paused
 ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.|Add what you pay every month or week; it is held back from daily spending until paid.
 اتلغى الدفع|Payment undone
+اضغط على أي بند عشان تعدّله|Tap a category to edit it
 الإجمالي|Total
 اتدفع|Paid
 الباقي|Left
