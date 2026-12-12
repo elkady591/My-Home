@@ -68,18 +68,21 @@ export function parseAndroMoney(text) {
   const cats = new Map();
   let skipped = 0;
   for (const r of rows.slice(hi + 1)) {
-    const amount = Math.abs(num(g(r, C.amount)));
+    const signed = num(g(r, C.amount));
+    const amount = Math.abs(signed);
     const date = parseDate(g(r, C.date));
     if (!(amount >= 0) || !date) { skipped++; continue; }
-    const from = g(r, C.out), to = g(r, C.in);
+    let from = g(r, C.out), to = g(r, C.in);
     const cat = cleanName(g(r, C.cat)), sub = cleanName(g(r, C.sub));
     for (const a of [from, to]) if (a) accts.set(a, (accts.get(a) || 0) + 1);
     if (/system/i.test(cat) || /init_amount/i.test(sub)) {
       const a = to || from;
-      if (a) opening.set(a, (opening.get(a) || 0) + (to ? amount : -amount));
+      // an account can start below zero, written as a negative amount
+      if (a) opening.set(a, (opening.get(a) || 0) + (to ? signed : -signed));
       continue;
     }
     if (!amount) { skipped++; continue; }
+    if (signed < 0) [from, to] = [to, from]; // a negative movement goes the other way
     let kind;
     if (from && to) kind = 'transfer'; else if (from) kind = 'expense'; else if (to) kind = 'income'; else { skipped++; continue; }
     const catName = kind === 'transfer' ? '' : (cat ? (sub && D.normName(sub) !== D.normName(cat) ? `${cat}${D.CAT_SEP}${sub}` : cat) : 'تانية');

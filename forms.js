@@ -437,7 +437,7 @@ export function categorySheet(c = {}) {
       <div class="field"><label>التصنيف الرئيسي</label><input name="main" list="ct-mains" value="${esc(main0)}" ${c.id ? '' : 'autofocus'}></div>
     </div>
     <div class="field"><label>الفرعي (سيبه فاضي لو ده رئيسي)</label><input name="sub" value="${esc(sub0)}"></div>
-    <div class="field"><label>الاسم بالعربي (اختياري)</label><input name="ar" value="${esc(c.ar || '')}"></div>
+    
     <datalist id="ct-mains">${mains.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
     <div class="field"><label>النوع</label>${chips('kind', [{ value: 'expense', label: 'مصروف' }, { value: 'income', label: 'دخل' }], c.kind)}</div>
     <div class="field"><label>الميزانية في الشهر (اختياري)</label><div class="amount sm"><input name="budget" inputmode="decimal" value="${c.budget ?? ''}"><span>${CUR}</span></div></div>
@@ -456,7 +456,7 @@ export function categorySheet(c = {}) {
         for (const x of D.categories(c.kind)) if (D.splitCat(x.name)[1] && D.splitCat(x.name)[0] === main0) D.put({ ...x, name: main + D.CAT_SEP + D.splitCat(x.name)[1] });
       }
       if (sub && !D.categories(d.kind).some((x) => x.name === main && x.id !== c.id)) D.put({ type: 'category', kind: d.kind, name: main, icon: D.iconFor(main) || '🏷️', order: Date.now() });
-      D.put({ type: 'category', id: c.id, name, ar: d.ar.trim(), icon: d.icon, kind: d.kind, budget: b > 0 ? b : null, order: c.order ?? Date.now() });
+      D.put({ type: 'category', id: c.id, name, ar: c.ar, icon: d.icon, kind: d.kind, budget: b > 0 ? b : null, order: c.order ?? Date.now() });
       closeSheet(); toast('اتحفظ ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {

@@ -642,7 +642,8 @@ export const cleanName = (s) => String(s || '').replace(/[�\p{Co}\p{Cs}]+/gu, 
 // one part of a category name, in the current language
 export function word(part, arabic) {
   part = cleanName(part);
-  if (lang === 'ar' && arabic) return arabic;
+  // category names stay as they were written (usually English, from AndroMoney): translating them read badly
+  if (lang === 'ar') return part;
   const emojis = part.match(EMOJIS)?.join('') || '';
   const plain = part.replace(EMOJIS, '').replace(/\s+/g, ' ').trim();
   const key = plain.toLowerCase();
