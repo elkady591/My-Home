@@ -17,6 +17,10 @@ const T = `
 تغيير الشكل بيتحفظ على الموبايل ده بس.|The look is saved on this phone only.
 سجّل بدوسة|Tap to add
 صرف الفترة|Spent in this period
+الإضاءة|Brightness
+فاتح|Light
+غامق|Dark
+زي التليفون|Same as phone
 المزامنة: §|Sync: §
 مهامكم ومشاويركم وفلوسكم في مكان واحد، بينكم انتم الاتنين.|Your tasks, errands and money in one place, just the two of you.
 مفتاح GitHub (Token)|GitHub token
@@ -216,9 +220,20 @@ const T = `
 لسه في الدورة دي|Still due this cycle
 كل §|Every §
 يوم § في الشهر|Day § of the month
+يوم § في الشهر · §|Day § of the month · §
 متوقف|Paused
 ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.|Add what you pay every month or week; it is held back from daily spending until paid.
 اتلغى الدفع|Payment undone
+الإجمالي|Total
+اتدفع|Paid
+الباقي|Left
+الدورة دي: § – §|This cycle: § – §
+اتدفع § · باقي §|Paid § · § left
+كمّل الدفع §|Pay rest §
+ده جزء بس، والباقي لسه عليّا|Partial payment, the rest is still due
+دفعت قبل كده § من §|Already paid § of §
+تلغي كل الدفعات بتاعة التاريخ ده؟|Undo all payments for this date?
+الغي الدفعات|Undo payments
 زيادة §|Over by §
 باقي §|§ left
 الدورة: § – §|Cycle: § – §
@@ -621,8 +636,12 @@ const words = new Map(WORDS.trim().split('\n').map((l) => l.split('|')));
 const PATTERNS_AR = [[/^(.+) school$/i, 'مدرسة $1'], [/^(.+) bus$/i, 'باص $1'], [/^(.+) nursery$/i, 'حضانة $1']];
 const EMOJIS = /\p{Extended_Pictographic}️?/gu;
 
+// An export can turn an emoji into question marks or "unknown character" boxes; drop those.
+export const cleanName = (s) => String(s || '').replace(/[�\p{Co}\p{Cs}]+/gu, '').replace(/(^|\s)\?+(?=\s|$)/g, '$1').replace(/\?+$/, '').replace(/\s+/g, ' ').trim();
+
 // one part of a category name, in the current language
 export function word(part, arabic) {
+  part = cleanName(part);
   if (lang === 'ar' && arabic) return arabic;
   const emojis = part.match(EMOJIS)?.join('') || '';
   const plain = part.replace(EMOJIS, '').replace(/\s+/g, ' ').trim();

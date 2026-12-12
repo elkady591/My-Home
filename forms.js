@@ -279,7 +279,7 @@ export function accountSheet(a = {}) {
 function removeTxn(t) {
   D.remove(t.id);
   const o = t.obligationId && D.get(t.obligationId);
-  if (o?.paid) { const p = { ...o.paid }; for (const k in p) if (p[k] === t.id) delete p[k]; D.put({ ...o, paid: p }); }
+  if (o?.paid) { const p = { ...o.paid }; const part = { ...(o.part || {}) }; for (const k in p) if (p[k] === t.id) delete p[k]; for (const k in part) if (part[k].includes(t.id)) { part[k] = part[k].filter((x) => x !== t.id); delete p[k]; } D.put({ ...o, paid: p, part }); }
 }
 // ---------------- task ----------------
 export function taskSheet(t = {}, preset = {}) {
@@ -350,7 +350,7 @@ export function obligationSheet(o = {}) {
       const d = formData(f);
       const amount = num(d.amount);
       if (!d.name || !(amount > 0)) { toast('اكتب الاسم والمبلغ'); return; }
-      D.put({ type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, categoryId: d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {} });
+      D.put({ type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, categoryId: d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {}, part: o.part || {} });
       closeSheet(); toast('اتحفظ ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
@@ -366,11 +366,15 @@ export function payObligation(id, date) {
   const accs = D.accounts().filter((a) => !a.archived || a.id === o.accountId);
   if (!accs.length) { toast('ضيف حساب الأول'); location.hash = '#accounts'; return; }
   const def = D.get(o.accountId) ? o.accountId : (accs.find((a) => a.owner === D.S.me) || accs[0]).id;
+  const s0 = D.dueState(o, date);
+  const left = s0.left;
   openSheet(`
   <form id="pay">
     <h3>دفع ${esc(o.name)}</h3>
     <p class="muted">المستحق يوم ${new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' }).format(D.parseISO(date))}</p>
-    <div class="amount"><input name="amount" inputmode="decimal" value="${o.amount}"><span>${CUR}</span></div>
+    ${s0.paid ? `<p class="note">دفعت قبل كده ${money(s0.paid, { dec: 0 })} من ${money(o.amount, { dec: 0 })}</p>` : ''}
+    <div class="amount"><input name="amount" inputmode="decimal" value="${left}"><span>${CUR}</span></div>
+    <label class="check" id="partbox" hidden><input type="checkbox" name="partial" checked> ده جزء بس، والباقي لسه عليّا</label>
     <div class="field"><label>هتدفع من أنهي حساب؟</label>
       <div class="acclist">${accs.map((a) => `<label class="accopt"><input type="radio" name="accountId" value="${a.id}" ${a.id === def ? 'checked' : ''}><span>${accIcon(a)}<b>${esc(a.name)}</b><small>${esc(D.personName(a.owner))} · ${a.kind === 'credit' ? 'مستحق ' + money(-D.balance(a), { dec: 0 }) : money(D.balance(a), { dec: 0 })}</small></span></label>`).join('')}</div>
     </div>
@@ -379,6 +383,7 @@ export function payObligation(id, date) {
     <button class="btn pri full big">ادفع</button>
   </form>`, (s) => {
     const f = s.querySelector('#pay');
+    f.amount.oninput = () => { const a = num(f.amount.value); s.querySelector('#partbox').hidden = !(a > 0 && a < left); };
     f.onsubmit = async (e) => {
       e.preventDefault();
       const d = formData(f);
@@ -388,20 +393,26 @@ export function payObligation(id, date) {
       const acc = D.get(d.accountId);
       const t = await D.put({ type: 'txn', kind: 'expense', amount, accountId: d.accountId, categoryId: o.categoryId || '', personId: acc && acc.owner !== 'shared' ? acc.owner : (o.personId || D.S.me), date: d.date || D.today(), note: o.name, obligationId: o.id, createdAt: Date.now() });
       const cur = D.get(o.id) || o;
-      D.put({ ...cur, accountId: d.remember ? d.accountId : cur.accountId, paid: { ...(cur.paid || {}), [date]: t.id } });
+      const closes = amount >= left || !d.partial;
+      const part = { ...(cur.part || {}), [date]: [...(cur.part?.[date] || []), t.id] };
+      D.put({ ...cur, accountId: d.remember ? d.accountId : cur.accountId, paid: closes ? { ...(cur.paid || {}), [date]: t.id } : cur.paid || {}, part });
       closeSheet();
       toast(`اتدفع ${o.name} من ${acc?.name || ''} ✓`);
     };
   });
 }
-export function unpayObligation(id, date) {
+export async function unpayObligation(id, date) {
   const o = D.get(id);
-  if (!o?.paid?.[date]) return;
-  const p = { ...o.paid };
-  const tid = p[date];
+  if (!o) return;
+  const ids = [...new Set([...(o.part?.[date] || []), o.paid?.[date]].filter((x) => x && D.get(x)))];
+  if (ids.length > 1 && !(await confirmSheet('تلغي كل الدفعات بتاعة التاريخ ده؟', 'الغي الدفعات'))) return;
+  const p = { ...(o.paid || {}) };
+  const part = { ...(o.part || {}) };
   delete p[date];
-  if (D.get(tid)) D.remove(tid);
-  D.put({ ...o, paid: p });
+  delete part[date];
+  for (const x of ids) D.remove(x);
+  D.put({ ...o, paid: p, part });
+  toast('اتلغى الدفع');
 }
 
 // ---------------- category ----------------

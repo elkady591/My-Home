@@ -5,13 +5,29 @@ import { esc, money } from './ui.js';
 import { word } from './i18n.js';
 
 export const THEMES = { classic: 'الأصلي', circles: 'دواير', blocks: 'مكعبات', notebook: 'دفتر' };
-const BAR = { classic: '#1f3b57', circles: '#FBF7F0', blocks: '#14141c', notebook: '#FDFCF7' };
+const BAR = { classic: '#1f3b57', circles: '#FBF7F0', blocks: '#f3f2f8', notebook: '#FDFCF7' };
+export const MODES = { light: 'فاتح', dark: 'غامق', auto: 'زي التليفون' };
 const saved = localStorage.getItem('bitna_theme');
 export const theme = THEMES[saved] ? saved : 'blocks';
 const plain = theme === 'classic';
 
 document.documentElement.dataset.theme = theme;
-document.querySelector('meta[name=theme-color]')?.setAttribute('content', BAR[theme]);
+const savedMode = localStorage.getItem('bitna_mode');
+export let mode = MODES[savedMode] ? savedMode : 'auto';
+const phoneDark = window.matchMedia('(prefers-color-scheme: dark)');
+function applyMode() {
+  const dark = mode === 'dark' || (mode === 'auto' && phoneDark.matches);
+  document.documentElement.dataset.mode = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#14141c' : BAR[theme]);
+}
+applyMode();
+phoneDark.addEventListener('change', applyMode);
+
+export function setMode(m) {
+  mode = m;
+  localStorage.setItem('bitna_mode', m);
+  applyMode();
+}
 
 export function setTheme(t) {
   localStorage.setItem('bitna_theme', t);

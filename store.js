@@ -1,5 +1,5 @@
 import { encrypt, decrypt } from './crypto.js';
-import { word } from './i18n.js';
+import { word, cleanName } from './i18n.js';
 
 let backend, hid, key;
 const items = new Map();
@@ -122,7 +122,7 @@ export const CAT_SEP = ' - ';
 export const splitCat = (name) => { const i = name.indexOf(CAT_SEP); return i < 0 ? [name, ''] : [name.slice(0, i), name.slice(i + CAT_SEP.length)]; };
 const EMOJI = /\p{Extended_Pictographic}️?/u;
 // for matching names: "My Home 🏡" is the same as "my home"
-export const normName = (s) => String(s || '').replace(/\p{Extended_Pictographic}|️|‍/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+export const normName = (s) => cleanName(s).replace(/\p{Extended_Pictographic}|️|‍/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
 const ICON_WORDS = [
   [/car ?wash/, '🧽'], [/gasoline|petrol|fuel|بنزين/, '⛽'], [/licen[cs]e|رخص/, '🪪'], [/spare|قطع غيار/, '⚙️'], [/garage|parking|جراج/, '🅿️'], [/maint|repair|صيانة/, '🛠️'], [/guard|حارس|بواب/, '💂'],
@@ -243,12 +243,30 @@ export function obligationOwner(o) {
   return o.personId === 'both' ? 'shared' : o.personId || 'shared';
 }
 
+// One due date of an obligation: how much was paid for it, and what is left.
+// paid[date] closes it; part[date] lists every payment made towards it.
+export function dueState(o, date) {
+  const ids = new Set([...(o.part?.[date] || []), o.paid?.[date]].filter(Boolean));
+  const found = [...ids].map((id) => get(id)).filter((t) => t && !t.deleted);
+  const paid = sum(found.map((t) => t.amount));
+  const done = !!o.paid?.[date] || (paid > 0 && paid >= o.amount);
+  return { done, paid: done && !found.length ? o.amount : paid, left: done ? 0 : o.amount - paid, count: found.length };
+}
+
+// Total, paid and left for every due date inside a pay cycle.
+export function obligationTotals(c = cycle()) {
+  const states = obligations().filter((o) => !o.paused).flatMap((o) => occurrences(o, c.start, c.end).map((d) => dueState(o, d)));
+  const paid = sum(states.map((s) => s.paid));
+  const left = sum(states.map((s) => s.left));
+  return { total: paid + left, paid, left };
+}
+
 export function pendingObligations(c = cycle(), who = 'all') {
   const list = [];
   for (const o of obligations()) {
     if (o.paused) continue;
     if (who !== 'all' && obligationOwner(o) !== who) continue;
-    for (const d of occurrences(o, c.start, c.end)) if (!o.paid?.[d]) list.push({ o, date: d });
+    for (const d of occurrences(o, c.start, c.end)) { const s = dueState(o, d); if (!s.done) list.push({ o, date: d, amount: s.left, paid: s.paid }); }
   }
   return list.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -262,7 +280,7 @@ export function spendInfo(who = 'all') {
   const liquid = sum(liquidAccts.map(balance));
   const spentToday = sum(txns().filter((t) => t.kind === 'expense' && t.date === td && ids.has(t.accountId) && !t.obligationId && !t.noBalance).map((t) => t.amount));
   const pending = pendingObligations(c, who);
-  const obl = sum(pending.map((p) => p.o.amount));
+  const obl = sum(pending.map((p) => p.amount));
   const days = Math.max(1, daysBetween(new Date(), c.next));
   const daily0 = (liquid + spentToday - obl) / days;
   return { who, liquid, obl, days, daily0, spentToday, left: daily0 - spentToday, cycle: c, pending, hasAccounts: liquidAccts.length > 0 };

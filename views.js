@@ -105,7 +105,7 @@ export function home(root) {
   ${perOwner.length || owed ? `<section class="owners">${perOwner.map((x) => `<a href="#accounts" class="own pc-${x.o}"><span>${x.o === 'shared' ? 'مشترك' : 'مع ' + esc(D.personName(x.o))}</span><b class="num">${money(x.v, { dec: 0 })}</b></a>`).join('')}${owed > 0 ? `<a href="#accounts" class="own credit"><span>كريدت مستحق</span><b class="num">${money(owed, { dec: 0 })}</b></a>` : ''}</section>` : ''}
 
   ${siAll.pending.length ? `<section class="card"><div class="ch"><h2>التزامات الدورة دي</h2><a href="#obligations">الكل</a></div>
-    ${siAll.pending.slice(0, 4).map((p) => `<div class="item"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(p.o.name)}</span><span class="s ${p.date < D.today() ? 'bad' : ''}">${fmtDay(p.date)}${p.date < D.today() ? ' · متأخر' : ''}</span></span><span class="num">${money(p.o.amount, { dec: 0 })}</span><button class="btn sm" data-pay="${p.o.id}|${p.date}">ادفع</button></div>`).join('')}
+    ${siAll.pending.slice(0, 4).map((p) => `<div class="item"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(p.o.name)}</span><span class="s ${p.date < D.today() ? 'bad' : ''}">${fmtDay(p.date)}${p.date < D.today() ? ' · متأخر' : ''}</span></span><span class="num">${money(p.amount, { dec: 0 })}</span><button class="btn sm" data-pay="${p.o.id}|${p.date}">ادفع</button></div>`).join('')}
   </section>` : ''}
 
   <section class="card"><div class="ch"><h2>المهام الجاية</h2><a href="#tasks">الكل</a></div>
@@ -447,20 +447,26 @@ export function obligationsView(root) {
   const c = D.cycle();
   const list = D.obligations().sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || a.name.localeCompare(b.name, 'ar'));
   const WD = ['الأحد', 'الإتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
-  const monthly = D.sum(list.filter((o) => !o.paused).map((o) => (o.freq === 'weekly' ? o.amount * 52 / 12 : o.amount)));
+  const tot = D.obligationTotals(c);
+  const due = (o, d) => {
+    const s = D.dueState(o, d);
+    if (s.done) return `<button class="pill ok" data-unpay="${o.id}|${d}">✓ ${fmtDay(d)}</button>`;
+    const btn = `<button class="pill ${d < D.today() ? 'bad' : ''}" data-pay="${o.id}|${d}">${s.paid ? 'كمّل الدفع' : 'ادفع'} ${fmtDay(d)}</button>`;
+    return s.paid ? `<span class="partial">اتدفع ${money(s.paid, { dec: 0 })} · باقي ${money(s.left, { dec: 0 })}</span>${btn}` : btn;
+  };
   root.innerHTML = `
   ${top('الالتزامات', { back: true, actions: `<button class="ib pri" id="add" aria-label="إضافة">${ico('plus')}</button>` })}
-  <section class="hero slim"><div class="mini"><div><span>في الشهر تقريباً</span><b class="num">${money(monthly, { dec: 0 })}</b></div><div><span>لسه في الدورة دي</span><b class="num">${money(D.sum(D.pendingObligations(c).map((p) => p.o.amount)), { dec: 0 })}</b></div></div></section>
+  <section class="hero slim"><div class="mini three"><div><span>الإجمالي</span><b class="num">${money(tot.total, { dec: 0 })}</b></div><div><span>اتدفع</span><b class="num">${money(tot.paid, { dec: 0 })}</b></div><div><span>الباقي</span><b class="num">${money(tot.left, { dec: 0 })}</b></div></div><p class="muted2 small">الدورة دي: ${fmtDay(D.iso(c.start))} – ${fmtDay(D.iso(c.end))}</p></section>
   <section class="card">
   ${list.map((o) => {
     const occ = D.occurrences(o, c.start, c.end);
     return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.amount, { dec: 0 })}</span></button>
-      ${o.paused ? '' : `<div class="occ">${occ.map((d) => o.paid?.[d] ? `<button class="pill ok" data-unpay="${o.id}|${d}">✓ ${fmtDay(d)}</button>` : `<button class="pill ${d < D.today() ? 'bad' : ''}" data-pay="${o.id}|${d}">ادفع ${fmtDay(d)}</button>`).join('')}</div>`}</div>`;
+      ${o.paused ? '' : `<div class="occ">${occ.map((d) => due(o, d)).join('')}</div>`}</div>`;
   }).join('') || '<p class="empty">ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.</p>'}
   </section>`;
   root.querySelector('#add').onclick = () => F.obligationSheet();
   root.querySelectorAll('[data-ob]').forEach((b) => (b.onclick = () => F.obligationSheet(D.get(b.dataset.ob))));
-  root.querySelectorAll('[data-unpay]').forEach((b) => (b.onclick = () => { const [id, d] = b.dataset.unpay.split('|'); F.unpayObligation(id, d); toast('اتلغى الدفع'); }));
+  root.querySelectorAll('[data-unpay]').forEach((b) => (b.onclick = () => { const [id, d] = b.dataset.unpay.split('|'); F.unpayObligation(id, d); }));
   bindLists(root);
 }
 

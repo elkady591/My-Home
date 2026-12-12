@@ -1,7 +1,7 @@
 import * as D from './store.js';
 import * as L from './lock.js';
-import { lang, setLang } from './i18n.js';
-import { THEMES, theme, setTheme } from './theme.js';
+import { lang, setLang, cleanName } from './i18n.js';
+import { THEMES, theme, setTheme, MODES, mode, setMode } from './theme.js';
 import { esc, money, CUR, toast, download, csv, parseCSV, confirmSheet, formData, fmtDay, ico } from './ui.js';
 import { num } from './forms.js';
 
@@ -29,6 +29,25 @@ function parseDate(s) {
   return null;
 }
 
+// Android may write an emoji as two separate halves, which a normal UTF-8 reader rejects.
+export function decodeText(buf) {
+  const b = new Uint8Array(buf);
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(buf);
+  const out = [];
+  for (let i = 0; i < b.length; i++) {
+    if (b[i] === 0xed && (b[i + 1] & 0xf0) === 0xa0 && b[i + 3] === 0xed && (b[i + 4] & 0xf0) === 0xb0) {
+      const cp = 0x10000 + (((b[i + 1] & 0x0f) << 6 | (b[i + 2] & 0x3f)) << 10) + ((b[i + 4] & 0x0f) << 6 | (b[i + 5] & 0x3f));
+      out.push(0xf0 | cp >> 18, 0x80 | (cp >> 12 & 0x3f), 0x80 | (cp >> 6 & 0x3f), 0x80 | (cp & 0x3f));
+      i += 5;
+    } else out.push(b[i]);
+  }
+  const text = new TextDecoder('utf-8').decode(new Uint8Array(out));
+  // an old Arabic (windows-1256) file is mostly unreadable as UTF-8
+  const bad = text.split('�').length - 1;
+  const good = (text.match(/[^\x00-\x7f�]/g) || []).length;
+  return bad > good ? new TextDecoder('windows-1256').decode(buf) : text;
+}
+
 export function parseAndroMoney(text) {
   const rows = parseCSV(text);
   const hi = rows.findIndex((r) => r.some((c) => /^amount$|المبلغ/i.test(c.trim())));
@@ -53,7 +72,7 @@ export function parseAndroMoney(text) {
     const date = parseDate(g(r, C.date));
     if (!(amount >= 0) || !date) { skipped++; continue; }
     const from = g(r, C.out), to = g(r, C.in);
-    const cat = g(r, C.cat), sub = g(r, C.sub);
+    const cat = cleanName(g(r, C.cat)), sub = cleanName(g(r, C.sub));
     for (const a of [from, to]) if (a) accts.set(a, (accts.get(a) || 0) + 1);
     if (/system/i.test(cat) || /init_amount/i.test(sub)) {
       const a = to || from;
@@ -111,8 +130,7 @@ export function importView(root) {
     const file = e.target.files[0];
     if (!file) return;
     const buf = await file.arrayBuffer();
-    let text = new TextDecoder('utf-8').decode(buf);
-    if (text.includes('�')) text = new TextDecoder('windows-1256').decode(buf);
+    const text = decodeText(buf);
     try { imp = parseAndroMoney(text); } catch (err) { root.querySelector('#prev').innerHTML = `<section class="card"><p class="bad">${esc(err.message)}</p></section>`; return; }
     preview(root);
   };
@@ -285,7 +303,7 @@ export function settingsView(root, { onLock, onSignOut }) {
   const s = D.settings();
   const online = D.S.backend.mode === 'github';
   root.innerHTML = `${top('الإعدادات')}
-  <section class="card"><h2>الشكل</h2><div class="seg">${Object.entries(THEMES).map(([k, v]) => `<button type="button" data-theme-pick="${k}" class="${theme === k ? 'on' : ''}">${v}</button>`).join('')}</div><p class="muted small">تغيير الشكل بيتحفظ على الموبايل ده بس.</p></section>
+  <section class="card"><h2>الشكل</h2><div class="seg">${Object.entries(THEMES).map(([k, v]) => `<button type="button" data-theme-pick="${k}" class="${theme === k ? 'on' : ''}">${v}</button>`).join('')}</div><label class="muted small">الإضاءة</label><div class="seg">${Object.entries(MODES).map(([k, v]) => `<button type="button" data-mode-pick="${k}" class="${mode === k ? 'on' : ''}">${v}</button>`).join('')}</div><p class="muted small">تغيير الشكل بيتحفظ على الموبايل ده بس.</p></section>
   <section class="card"><h2>اللغة · Language</h2><div class="seg"><button type="button" data-lang="ar" class="${lang === 'ar' ? 'on' : ''}">العربية</button><button type="button" data-lang="en" class="${lang === 'en' ? 'on' : ''}">English</button></div></section>
   <form class="card" id="st">
     <h2>إحنا</h2>
@@ -316,6 +334,7 @@ export function settingsView(root, { onLock, onSignOut }) {
     toast('اتحفظ ✓');
   };
   root.querySelector('#sync')?.addEventListener('click', async () => { await D.S.backend.sync(); toast(document.body.dataset.sync === 'ok' ? 'اتزامن ✓' : 'ماتزامنش، اتأكد من النت'); });
+  root.querySelectorAll('[data-mode-pick]').forEach((b) => (b.onclick = () => { setMode(b.dataset.modePick); root.querySelectorAll('[data-mode-pick]').forEach((x) => x.classList.toggle('on', x === b)); }));
   root.querySelectorAll('[data-theme-pick]').forEach((b) => (b.onclick = () => { if (b.dataset.themePick !== theme) setTheme(b.dataset.themePick); }));
   root.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { if (b.dataset.lang !== lang) setLang(b.dataset.lang); }));
   root.querySelector('#lock').onclick = onLock;
