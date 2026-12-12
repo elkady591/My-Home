@@ -31,6 +31,7 @@ export function localBackend() {
     async put(hid, id, data) { const a = read(); a[id] = data; write(a); },
     async putMany(hid, list) { const a = read(); for (const { id, data } of list) a[id] = data; write(a); },
     async del(hid, id) { const a = read(); delete a[id]; write(a); },
+    async delMany(hid, ids) { const a = read(); for (const id of ids) delete a[id]; write(a); },
   };
 }
 
@@ -213,6 +214,11 @@ export function githubBackend(fetchFn = (...a) => fetch(...a)) {
       await backend.sync();
     },
     async del(hid, id) { write(id, { d: 1, u: Date.now() }); },
+    async delMany(hid, ids) {
+      for (const id of ids) write(id, { d: 1, u: Date.now() }, false);
+      persist();
+      await backend.sync();
+    },
   };
 
   function write(id, rec, schedule = true) {

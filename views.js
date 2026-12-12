@@ -1,9 +1,10 @@
 import * as D from './store.js';
 import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, csv, openSheet, closeSheet, ico, accIcon } from './ui.js';
 import * as F from './forms.js';
+import { locale, word } from './i18n.js';
 
 const catOf = (id) => D.get(id);
-const catLabel = (id) => { const c = catOf(id); return c ? `${c.icon || ''} ${esc(c.name)}` : '📦 من غير تصنيف'; };
+const catLabel = (id) => { const c = catOf(id); return c ? `${c.icon || ''} ${esc(D.catName(c))}` : '📦 من غير تصنيف'; };
 const accName = (id) => esc(D.get(id)?.name || '—');
 const pTag = (id) => `<span class="ptag pc-${esc(id)}">${esc(D.personName(id))}</span>`;
 const amt = (n, cls = '') => `<b class="num ${cls}">${money(n)}</b>`;
@@ -19,10 +20,10 @@ function txnRow(t) {
   } else {
     const c = catOf(t.categoryId);
     icon = c?.icon || (t.kind === 'income' ? '➕' : '📦');
-    title = esc(t.note || c?.name || (t.kind === 'income' ? 'دخل' : 'مصروف'));
+    title = esc(t.note || D.catName(c) || (t.kind === 'income' ? 'دخل' : 'مصروف'));
     cls = t.kind === 'income' ? 'in' : 'out';
   }
-  sub = [t.kind !== 'transfer' && t.note && catOf(t.categoryId) ? esc(catOf(t.categoryId).name) : '', t.kind !== 'transfer' ? accName(t.accountId) : '', t.place ? '📍' + esc(t.place) : ''].filter(Boolean).join(' · ');
+  sub = [t.kind !== 'transfer' && t.note && catOf(t.categoryId) ? esc(D.catName(catOf(t.categoryId))) : '', t.kind !== 'transfer' ? accName(t.accountId) : '', t.place ? '📍' + esc(t.place) : ''].filter(Boolean).join(' · ');
   return `<button class="item" data-txn="${t.id}"><span class="ic">${icon}</span><span class="grow"><span class="t">${title}</span><span class="s">${sub} ${pTag(t.personId)}</span></span><span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span></button>`;
 }
 
@@ -112,7 +113,7 @@ export function home(root) {
   <section class="card"><div class="ch"><h2>الفلوس راحت فين</h2><span class="muted">${fmtDay(c.start)} – ${fmtDay(c.end)}</span></div>
     <div class="total">إجمالي المصاريف <b class="num">${money(cycTotal, { dec: 0 })} ${CUR}</b></div>
     ${budgetBox(mb)}
-    ${bars(D.byCategory(cyc).slice(0, 6), cycTotal, budgets, new Map(D.byCategory(cyc.filter((t) => !t.noBudget))))}
+    ${bars(D.byCategory(cyc).slice(0, 6), cycTotal, budgets, D.withSubs(new Map(D.byCategory(cyc.filter((t) => !t.noBudget)))))}
     <a class="btn ghost full" href="#report">التقرير الكامل</a>
   </section>
 
@@ -229,7 +230,7 @@ export function filterTxns(f) {
     && (!f.category || (t.categoryId || '') === (f.category === '-' ? '' : f.category))
     && (!f.place || t.place === f.place)
     && (!f.project || t.project === f.project)
-    && (!q || [t.note, t.place, t.project, catOf(t.categoryId)?.name, D.get(t.accountId)?.name, D.get(t.toAccountId)?.name, D.personName(t.personId), String(t.amount)]
+    && (!q || [t.note, t.place, t.project, catOf(t.categoryId)?.name, D.catName(catOf(t.categoryId)), D.get(t.accountId)?.name, D.get(t.toAccountId)?.name, D.personName(t.personId), String(t.amount)]
       .some((x) => (x || '').toLowerCase().includes(q))));
 }
 
@@ -245,7 +246,7 @@ function filterBar(f, { kinds = true } = {}) {
       ${kinds ? `<select name="kind">${opt('', 'كل الأنواع', f.kind)}${opt('expense', 'مصاريف', f.kind)}${opt('income', 'دخل', f.kind)}${opt('transfer', 'تحويلات', f.kind)}</select>` : ''}
       <select name="person">${opt('', 'الكل (مين)', f.person)}${D.people().map((p) => opt(p.id, esc(p.name), f.person)).join('')}${opt('both', 'الاتنين', f.person)}</select>
       <select name="account">${opt('', 'كل الحسابات', f.account)}${D.accounts().map((a) => opt(a.id, esc(a.name), f.account)).join('')}</select>
-      <select name="category">${opt('', 'كل البنود', f.category)}${D.categories().map((c) => opt(c.id, `${c.icon || ''} ${esc(c.name)}`, f.category)).join('')}${opt('-', 'من غير تصنيف', f.category)}</select>
+      <select name="category">${opt('', 'كل البنود', f.category)}${D.categories().map((c) => opt(c.id, `${c.icon || ''} ${esc(D.catName(c))}`, f.category)).join('')}${opt('-', 'من غير تصنيف', f.category)}</select>
       <select name="place">${opt('', 'كل الأماكن', f.place)}${D.knownPlaces().map((p) => opt(p, esc(p), f.place)).join('')}</select>
       <select name="project">${opt('', 'كل المشاريع', f.project)}${projects.map((p) => opt(p, esc(p), f.project)).join('')}</select>
     </div></details>
@@ -267,7 +268,7 @@ export function exportTxns(list, name) {
   const KL = { expense: 'مصروف', income: 'دخل', transfer: 'تحويل' };
   const rows = [['التاريخ', 'النوع', 'المبلغ', 'التصنيف', 'الحساب', 'لحساب', 'مين', 'المكان', 'ملاحظة']];
   for (const t of [...list].sort((a, b) => a.date.localeCompare(b.date))) {
-    rows.push([t.date, KL[t.kind], t.kind === 'expense' ? -t.amount : t.amount, catOf(t.categoryId)?.name || '', D.get(t.accountId)?.name || '', D.get(t.toAccountId)?.name || '', D.personName(t.personId), t.place || '', t.note || '']);
+    rows.push([t.date, KL[t.kind], t.kind === 'expense' ? -t.amount : t.amount, D.catName(catOf(t.categoryId)), D.get(t.accountId)?.name || '', D.get(t.toAccountId)?.name || '', D.personName(t.personId), t.place || '', t.note || '']);
   }
   download(name, csv(rows), 'text/csv;charset=utf-8');
 }
@@ -324,7 +325,7 @@ export function calendarView(root) {
   const all = [...days.values()];
   root.innerHTML = `
   ${top('النتيجة الشهرية', { back: '#txns' })}
-  <div class="calnav"><button class="ib" data-month="-1" aria-label="الشهر اللي قبله">${ico('prev')}</button><b>${new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' }).format(first)}</b><button class="ib" data-month="1" aria-label="الشهر اللي بعده">${ico('next')}</button></div>
+  <div class="calnav"><button class="ib" data-month="-1" aria-label="الشهر اللي قبله">${ico('prev')}</button><b>${new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(first)}</b><button class="ib" data-month="1" aria-label="الشهر اللي بعده">${ico('next')}</button></div>
   <section class="hero slim"><div class="mini">
     <div><span>مصاريف</span><b class="num">${money(D.sum(all.map((d) => d.out)), { dec: 0 })}</b></div>
     <div><span>دخل</span><b class="num">${money(D.sum(all.map((d) => d.in)), { dec: 0 })}</b></div>
@@ -440,7 +441,7 @@ export function report(root) {
 export function obligationsView(root) {
   const c = D.cycle();
   const list = D.obligations().sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || a.name.localeCompare(b.name, 'ar'));
-  const WD = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+  const WD = ['الأحد', 'الإتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   const monthly = D.sum(list.filter((o) => !o.paused).map((o) => (o.freq === 'weekly' ? o.amount * 52 / 12 : o.amount)));
   root.innerHTML = `
   ${top('الالتزامات', { back: true, actions: `<button class="ib pri" id="add" aria-label="إضافة">${ico('plus')}</button>` })}
@@ -462,12 +463,22 @@ export function obligationsView(root) {
 export function budgets(root) {
   const c = D.cycle();
   const exp = D.txns().filter((t) => t.kind === 'expense' && D.inRange(t, D.iso(c.start), D.iso(c.end)));
-  const spent = new Map(D.byCategory(exp.filter((t) => !t.noBudget)));
-  const row = (x) => {
+  const spent = D.withSubs(new Map(D.byCategory(exp.filter((t) => !t.noBudget))));
+  const row = (x, label, cls = '') => {
     const v = spent.get(x.id) || 0;
     const pct = x.budget ? Math.min(100, (v / x.budget) * 100) : 0;
-    return `<button class="item col" data-cat="${x.id}"><span class="row"><span class="ic">${x.icon || ''}</span><span class="grow t">${esc(x.name)}</span><span class="num">${money(v, { dec: 0 })}${x.budget ? ` <small class="muted">/ ${money(x.budget, { dec: 0 })}</small>` : ''}</span></span>${x.budget ? `<span class="track"><i class="${v > x.budget ? 'over' : 'bud'}" style="width:${pct}%"></i></span><span class="s">${v > x.budget ? `زيادة ${money(v - x.budget, { dec: 0 })}` : `باقي ${money(x.budget - v, { dec: 0 })}`}</span>` : ''}</button>`;
+    return `<button class="item col ${cls}" data-cat="${x.id}"><span class="row"><span class="ic">${x.icon || ''}</span><span class="grow t">${esc(label)}</span><span class="num">${money(v, { dec: 0 })}${x.budget ? ` <small class="muted">/ ${money(x.budget, { dec: 0 })}</small>` : ''}</span></span>${x.budget ? `<span class="track"><i class="${v > x.budget ? 'over' : 'bud'}" style="width:${pct}%"></i></span><span class="s">${v > x.budget ? `زيادة ${money(v - x.budget, { dec: 0 })}` : `باقي ${money(x.budget - v, { dec: 0 })}`}</span>` : ''}</button>`;
   };
+  const tree = (kind, draw) => {
+    const groups = new Map();
+    for (const x of D.categories(kind)) {
+      const [main, sub] = D.splitCat(x.name);
+      if (!groups.has(main)) groups.set(main, { own: null, subs: [] });
+      if (sub) groups.get(main).subs.push([x, sub]); else groups.get(main).own = x;
+    }
+    return [...groups.entries()].map(([main, g]) => `<div class="tree">${g.own ? draw(g.own, word(main, g.own.ar), 'main') : `<div class="item main"><span class="grow t">${esc(word(main))}</span></div>`}${g.subs.map(([x, sub]) => draw(x, word(sub, x.ar), 'subcat')).join('')}</div>`).join('');
+  };
+  const plain = (x, label, cls) => `<button class="item ${cls}" data-cat="${x.id}"><span class="ic">${x.icon || ''}</span><span class="grow t">${esc(label)}</span></button>`;
   const tb = D.sum(D.categories('expense').map((x) => x.budget));
   root.innerHTML = `
   ${top('البنود والميزانيات', { back: true, actions: `<button class="ib pri" id="add" aria-label="إضافة">${ico('plus')}</button>` })}
@@ -477,8 +488,8 @@ export function budgets(root) {
     <form id="mb" class="row gap"><input name="monthBudget" inputmode="decimal" placeholder="اكتب الحد (سيبه فاضي عشان تلغيه)" value="${D.settings().budget || ''}"><button class="btn sm">حفظ</button></form>
   </section>
   ${tb ? `<section class="hero slim"><div class="mini"><div><span>الميزانية</span><b class="num">${money(tb, { dec: 0 })}</b></div><div><span>اتصرف</span><b class="num">${money(D.sum(exp.map((t) => t.amount)), { dec: 0 })}</b></div></div></section>` : ''}
-  <section class="card"><div class="ch"><h2>مصاريف</h2></div>${D.categories('expense').map(row).join('')}</section>
-  <section class="card"><div class="ch"><h2>دخل</h2></div>${D.categories('income').map((x) => `<button class="item" data-cat="${x.id}"><span class="ic">${x.icon || ''}</span><span class="grow t">${esc(x.name)}</span></button>`).join('')}</section>`;
+  <section class="card"><div class="ch"><h2>مصاريف</h2></div>${tree('expense', row)}</section>
+  <section class="card"><div class="ch"><h2>دخل</h2></div>${tree('income', plain)}</section>`;
   root.querySelector('#mb').onsubmit = (e) => {
     e.preventDefault();
     const n = F.num(e.target.monthBudget.value);

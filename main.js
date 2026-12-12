@@ -4,6 +4,7 @@ import * as D from './store.js';
 import * as V from './views.js';
 import * as A from './admin.js';
 import * as L from './lock.js';
+import { startTranslation } from './i18n.js';
 import { txnSheet, taskSheet } from './forms.js';
 import { esc, toast, formData, sheetOpen, closeSheet, chips, ico } from './ui.js';
 
@@ -169,6 +170,7 @@ async function start(h, key, seed) {
   D.S.me = localStorage.getItem('bitna_me') || 'p1';
   document.body.classList.remove('gate');
   renderShell();
+  D.cleanOldCategories();
   D.onChange(() => render());
   window.addEventListener('hashchange', () => { if (sheetOpen()) closeSheet(); render(true); });
   render(true);
@@ -236,4 +238,5 @@ async function signOut() {
   location.reload();
 }
 
+startTranslation();
 boot();

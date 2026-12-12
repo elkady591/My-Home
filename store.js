@@ -1,4 +1,5 @@
 import { encrypt, decrypt } from './crypto.js';
+import { word } from './i18n.js';
 
 let backend, hid, key;
 const items = new Map();
@@ -72,6 +73,11 @@ export async function putMany(list, onProgress) {
   emit();
   await backend.putMany(hid, out);
 }
+export async function removeMany(ids) {
+  ids.forEach((id) => items.delete(id));
+  emit();
+  await backend.delMany(hid, ids);
+}
 export function remove(id) {
   items.delete(id);
   emit();
@@ -110,6 +116,57 @@ export const accounts = () => all('account').filter((a) => !a.deleted).sort((a, 
 export const txns = () => all('txn');
 export const categories = (kind) => all('category').filter((c) => !c.deleted && (!kind || c.kind === kind)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 export const tasks = () => all('task');
+
+// A sub-category is stored as "Main - Sub"; the main one as "Main".
+export const CAT_SEP = ' - ';
+export const splitCat = (name) => { const i = name.indexOf(CAT_SEP); return i < 0 ? [name, ''] : [name.slice(0, i), name.slice(i + CAT_SEP.length)]; };
+const EMOJI = /\p{Extended_Pictographic}️?/u;
+// for matching names: "My Home 🏡" is the same as "my home"
+export const normName = (s) => String(s || '').replace(/\p{Extended_Pictographic}|️|‍/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+const ICON_WORDS = [
+  [/car ?wash/, '🧽'], [/gasoline|petrol|fuel|بنزين/, '⛽'], [/licen[cs]e|رخص/, '🪪'], [/spare|قطع غيار/, '⚙️'], [/garage|parking|جراج/, '🅿️'], [/maint|repair|صيانة/, '🛠️'], [/guard|حارس|بواب/, '💂'],
+  [/water|مياه|ماية/, '💧'], [/electric|كهربا/, '💡'], [/\bgas\b|غاز/, '🔥'], [/internet|wifi|نت/, '🌐'], [/iptv|\btv\b/, '📺'], [/phone|mobile|موبايل|تليفون/, '📱'], [/membership|subscri|\bapp/, '📲'],
+  [/cafe|coffee|كافيه|قهوة/, '☕'], [/grocer|بقالة|سوبر/, '🛒'], [/food|restaurant|مطعم|أكل/, '🍔'], [/haircut|حلاق/, '✂️'], [/iqos|vape|smok|سجاير/, '💨'], [/install|قسط|أقساط/, '📅'], [/amazon|امازون/, '📦'],
+  [/uniform|cloth|لبس|هدوم/, '👕'], [/school|مدرس/, '🏫'], [/nursery|حضانة/, '🧸'], [/station|ادوات/, '✏️'], [/educat|تعليم/, '🎓'],
+  [/medicine|drug|دوا/, '💊'], [/doctor|checkup|دكتور|كشف/, '🩺'], [/hospital|medical|مستشفى|صحة/, '🏥'],
+  [/uber|taxi|تاكسي|اوبر/, '🚕'], [/\bbus\b|باص|transport|مواصلات/, '🚌'], [/rail|train|قطر|مترو/, '🚆'], [/air|flight|طيران/, '✈️'],
+  [/gold|دهب|ذهب/, '🪙'], [/birthday|عيد ميلاد/, '🎂'], [/gift|eid|هدية|عيدية/, '🎁'], [/lend|loan|سلف/, '🤝'], [/entertain|خروج|ترفيه/, '🎬'], [/golf/, '⛳'],
+  [/salary|bonus|مرتب/, '💰'], [/invest|stock|fund|future|deposit|استثمار/, '📈'], [/solar|شمس/, '☀️'], [/rent|accommodation|home|إيجار|سكن|بيت/, '🏠'],
+  [/car|opel|chevrolet|عربية/, '🚗'], [/pocket|expense|مصروف/, '💵'], [/stuff|buy|حاجات|مشتريات/, '🛍️'], [/service|خدمات/, '🧰'], [/accessor/, '🧢'], [/income|دخل/, '💵'], [/personal|شخصي/, '👤'],
+];
+// an emoji written in the name wins, then a picture guessed from the words
+export const iconFor = (name) => name.match(EMOJI)?.[0] || ICON_WORDS.find(([re]) => re.test(name.toLowerCase()))?.[1] || '';
+
+export function catName(c) {
+  if (!c) return '';
+  const [main, sub] = splitCat(c.name);
+  const parent = sub ? all('category').find((x) => x.kind === c.kind && !x.deleted && x.name === main) : c;
+  const head = word(main, parent?.ar);
+  return sub ? head + CAT_SEP + word(sub, c.ar) : head;
+}
+
+// The categories the app started with make way once the household has its own.
+export function cleanOldCategories() {
+  for (const [kind, defaults] of [['expense', DEFAULT_CATS], ['income', DEFAULT_INCOME_CATS]]) {
+    const list = categories(kind);
+    const names = new Set(defaults.map((c) => c.name));
+    const old = list.filter((c) => /^cat-[ei]\d+$/.test(c.id) && names.has(c.name) && !c.budget);
+    // soft delete: movements already filed under them keep their name
+    if (old.length && list.some((c) => !old.includes(c) && c.name.includes(CAT_SEP))) for (const c of old) put({ ...c, deleted: true });
+  }
+}
+
+// adds what was spent under sub-categories to their main category
+export function withSubs(map) {
+  const out = new Map(map);
+  for (const c of categories('expense')) {
+    const [main, sub] = splitCat(c.name);
+    const parent = sub && map.get(c.id) ? categories('expense').find((x) => x.name === main) : null;
+    if (parent) out.set(parent.id, (out.get(parent.id) || 0) + map.get(c.id));
+  }
+  return out;
+}
 export const obligations = () => all('obligation');
 export const isLiquid = (a) => !a.excluded && (a.inSpend ?? ['cash', 'bank', 'wallet'].includes(a.kind));
 

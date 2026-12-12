@@ -313,3 +313,17 @@ header.top { min-height: calc(68px + env(safe-area-inset-top)); margin: 0 -14px;
 .pinpad button { width: 72px; height: 72px; border-radius: 50%; border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 24px; font-weight: 800; cursor: pointer; }
 .pinpad button[data-k=bio], .pinpad button[data-k=del] { font-size: 14px; background: transparent; }
 #lockscreen .forgot { border: 0; background: none; color: rgba(255,255,255,.75); text-decoration: underline; cursor: pointer; }
+
+/* main and sub categories; import rows */
+.tree { border-bottom: 1px solid var(--line); } .tree:last-child { border-bottom: 0; }
+.tree .item { border-bottom: 0; }
+.tree .item.main .t { font-weight: 800; font-size: 15px; }
+.tree .item.subcat { padding-inline-start: 28px; } .tree .item.subcat .ic { width: 30px; height: 30px; font-size: 15px; } .tree .item.subcat .t { font-weight: 600; font-size: 14px; }
+.impacc .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.impacc label { display: block; font-size: 11px; color: var(--muted); font-weight: 700; min-width: 0; }
+.impacc label select { width: 100%; margin-top: 2px; }
+
+/* English: left to right */
+[dir=ltr] .item, [dir=ltr] .tbody, [dir=ltr] .fv select, [dir=ltr] .fv input, [dir=ltr] .pick, [dir=ltr] .mains button, [dir=ltr] .hero .big, [dir=ltr] .gatebox .left, [dir=ltr] .feat, [dir=ltr] .note, [dir=ltr] .amount.sm input { text-align: left; }
+[dir=ltr] .field select, [dir=ltr] .filters select { background-position: right 18px center, right 13px center; }
+[dir=ltr] svg.i-back, [dir=ltr] svg.i-prev, [dir=ltr] svg.i-next { transform: scaleX(-1); }

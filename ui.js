@@ -1,3 +1,4 @@
+import { locale } from './i18n.js';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function money(n, opts = {}) {
@@ -7,9 +8,9 @@ export function money(n, opts = {}) {
 }
 export const CUR = 'ج.م';
 
-const dfDay = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' });
-const dfFull = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const dfWeek = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long' });
+const dfDay = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' });
+const dfFull = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const dfWeek = new Intl.DateTimeFormat(locale, { weekday: 'long' });
 const toDate = (d) => (typeof d === 'string' ? new Date(d + 'T00:00:00') : d);
 export const fmtDay = (d) => dfDay.format(toDate(d));
 export const fmtFull = (d) => dfFull.format(toDate(d));
@@ -104,7 +105,7 @@ const PATHS = {
   save: '<path d="M5 4h11l3 3v13H5V4ZM8 4v5h7V4M8 20v-6h8v6"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
 };
-export const ico = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n] || ''}</svg>`;
+export const ico = (n) => `<svg class="i i-${n}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n] || ''}</svg>`;
 const KIND_ICON = { cash: 'cash', bank: 'bank', wallet: 'phone', credit: 'card', savings: 'piggy' };
 export const accIcon = (a) => `<span class="ic k-${a.kind}">${ico(KIND_ICON[a.kind] || 'cash')}</span>`;
 

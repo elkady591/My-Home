@@ -1,3 +1,4 @@
+import { word } from './i18n.js';
 import * as D from './store.js';
 import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, chooseSheet, formData, chips, accIcon, ico } from './ui.js';
 
@@ -13,9 +14,6 @@ const personChips = (name, sel, withBoth = true, bothLabel = 'الاتنين', b
 const accOptions = (accs, sel) => accs.map((a) => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${D.KINDS[a.kind]?.icon || ''} ${esc(a.name)} · ${esc(D.personName(a.owner))}</option>`).join('');
 
 // ---------------- transaction ----------------
-const CAT_SEP = ' - ';
-const splitCat = (name) => { const i = name.indexOf(CAT_SEP); return i < 0 ? [name, ''] : [name.slice(0, i), name.slice(i + CAT_SEP.length)]; };
-
 // Calculator for the amount field: + - × ÷ with the usual precedence, no eval.
 export function calc(expr) {
   const tokens = String(expr).match(/\d+(\.\d+)?|\.\d+|[+\-×÷]/g) || [];
@@ -36,10 +34,10 @@ export function calc(expr) {
 function catGroups(kind) {
   const groups = new Map();
   for (const c of D.categories(kind)) {
-    const [main, sub] = splitCat(c.name);
+    const [main, sub] = D.splitCat(c.name);
     if (!groups.has(main)) groups.set(main, { main, own: null, subs: [] });
     const g = groups.get(main);
-    if (sub) g.subs.push({ c, label: sub }); else g.own = c;
+    if (sub) g.subs.push({ c, label: word(sub, c.ar) }); else g.own = c;
   }
   return [...groups.values()];
 }
@@ -53,17 +51,17 @@ const subRow = (c, label, selected) => `<label class="subrow"><input type="radio
 function catPicker(kind, selected) {
   const groups = catGroups(kind), used = mostUsed(kind);
   const current = D.get(selected);
-  let open = current ? splitCat(current.name)[0] : used.length ? '★' : groups.find((g) => g.subs.length)?.main || groups[0]?.main;
+  let open = current ? D.splitCat(current.name)[0] : used.length ? '★' : groups.find((g) => g.subs.length)?.main || groups[0]?.main;
   const panes = [];
-  if (used.length) panes.push({ key: '★', icon: '⭐', title: 'الأكتر استخداماً', rows: used.map((c) => [c, c.name]) });
-  for (const g of groups) panes.push({ key: g.main, icon: g.own?.icon || g.subs[0]?.c.icon || '🏷️', title: g.main, rows: [...(g.own ? [[g.own, g.subs.length ? 'عام' : g.main]] : []), ...g.subs.map((x) => [x.c, x.label])] });
+  if (used.length) panes.push({ key: '★', icon: '⭐', title: 'الأكتر استخداماً', rows: used.map((c) => [c, D.catName(c)]) });
+  for (const g of groups) panes.push({ key: g.main, icon: g.own?.icon || g.subs[0]?.c.icon || '🏷️', title: word(g.main, g.own?.ar), rows: [...(g.own ? [[g.own, g.subs.length ? 'عام' : word(g.main, g.own.ar)]] : []), ...g.subs.map((x) => [x.c, x.label])] });
   if (!panes.some((p) => p.key === open)) open = panes[0]?.key;
   // the selected radio must exist only once, so "most used" does not pre-check
   return `<div class="cols"><div class="mains">${panes.map((p, i) => `<button type="button" data-pane="${i}" class="${p.key === open ? 'on' : ''}"><i>${p.icon}</i><span>${esc(p.title)}</span></button>`).join('')}</div>
     <div class="subs">${panes.map((p, i) => `<div data-of="${i}" ${p.key === open ? '' : 'hidden'}>${p.rows.map(([c, label]) => subRow(c, label, p.key === '★' ? '' : selected)).join('')}</div>`).join('')}</div></div>`;
 }
 const KEYS = ['AC', 'DEL', 'OK', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', '0', '.', '+'];
-const WEEK = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+const WEEK = ['الأحد', 'الإتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 
 export function txnSheet(t = {}, preset = {}) {
   const now = new Date();
@@ -133,8 +131,8 @@ export function txnSheet(t = {}, preset = {}) {
 
     const kindNow = () => (f.dataset.kind === 'income' ? 'income' : 'expense');
     const chosenCat = () => D.get(f.querySelector('input[name=categoryId]:checked')?.value);
-    const showCat = () => { const c = chosenCat(); s.querySelector('#pickcat').textContent = c ? `${c.icon || ''} ${c.name}` : 'اختار'; };
-    const fillMains = () => { s.querySelector('#dl-mains').innerHTML = [...new Set(D.categories(kindNow()).map((c) => splitCat(c.name)[0]))].map((m) => `<option value="${esc(m)}">`).join(''); };
+    const showCat = () => { const c = chosenCat(); s.querySelector('#pickcat').textContent = c ? `${c.icon || ''} ${D.catName(c)}` : 'اختار'; };
+    const fillMains = () => { s.querySelector('#dl-mains').innerHTML = [...new Set(D.categories(kindNow()).map((c) => D.splitCat(c.name)[0]))].map((m) => `<option value="${esc(m)}">`).join(''); };
     showCat(); fillMains();
     s.querySelector('#pickcat').onclick = () => { pick.hidden = !pick.hidden; pad.hidden = true; };
     s.querySelector('#cats').addEventListener('change', () => { showCat(); pick.hidden = true; });
@@ -148,10 +146,13 @@ export function txnSheet(t = {}, preset = {}) {
     const saveCat = () => {
       const main = s.querySelector('#newmain').value.trim(), sub = s.querySelector('#newsub').value.trim();
       if (!main) { toast('اكتب اسم التصنيف'); return; }
-      const name = sub ? main + CAT_SEP + sub : main, kind = kindNow();
+      const name = sub ? main + D.CAT_SEP + sub : main, kind = kindNow();
       const same = D.categories(kind).find((c) => c.name.trim() === name);
       const id = same?.id || D.uid();
-      if (!same) D.put({ type: 'category', id, kind, name, icon: '🏷️', order: Date.now() });
+      if (!same) {
+        if (sub && !D.categories(kind).some((c) => c.name === main)) D.put({ type: 'category', kind, name: main, icon: D.iconFor(main) || '🏷️', order: Date.now() });
+        D.put({ type: 'category', id, kind, name, icon: D.iconFor(sub || main) || '🏷️', order: Date.now() });
+      }
       s.querySelector('#cats').innerHTML = catPicker(kind, id);
       s.querySelector('#newmain').value = ''; s.querySelector('#newsub').value = '';
       box.hidden = true; pick.hidden = true;
@@ -186,7 +187,7 @@ export function txnSheet(t = {}, preset = {}) {
       // a repeating expense also becomes an obligation, already paid for this date
       if (d.periodic && d.kind === 'expense') {
         const oid = D.uid(), day = D.parseISO(o.date);
-        D.put({ type: 'obligation', id: oid, name: d.note || D.get(o.categoryId)?.name || 'مصروف متكرر', amount, freq: d.periodic, day: d.periodic === 'weekly' ? day.getDay() : day.getDate(), accountId: o.accountId, categoryId: o.categoryId, personId: o.personId, paused: false, paid: { [o.date]: o.id } });
+        D.put({ type: 'obligation', id: oid, name: d.note || D.catName(D.get(o.categoryId)) || 'مصروف متكرر', amount, freq: d.periodic, day: d.periodic === 'weekly' ? day.getDay() : day.getDate(), accountId: o.accountId, categoryId: o.categoryId, personId: o.personId, paused: false, paid: { [o.date]: o.id } });
         o.obligationId = oid;
       }
       const level = D.monthBudget()?.level || 0;
@@ -323,7 +324,7 @@ export function toggleTask(id) {
 }
 
 // ---------------- obligation ----------------
-const WD = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+const WD = ['الأحد', 'الإتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 export function obligationSheet(o = {}) {
   o = { freq: 'monthly', day: 1, personId: 'both', ...o };
   const accs = D.accounts().filter((a) => !a.archived || a.id === o.accountId);
@@ -336,7 +337,7 @@ export function obligationSheet(o = {}) {
     <div class="field only-monthly"><label>يوم كام في الشهر</label><input name="mday" type="number" min="1" max="31" value="${o.freq === 'monthly' ? o.day : 1}"></div>
     <div class="field only-weekly"><label>أنهي يوم</label><select name="wday">${WD.map((w, i) => `<option value="${i}" ${o.freq === 'weekly' && +o.day === i ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
     <div class="field"><label>بيتدفع من</label><select name="accountId">${accOptions(accs, o.accountId)}</select></div>
-    <div class="field"><label>التصنيف</label><select name="categoryId"><option value="">—</option>${D.categories('expense').map((c) => `<option value="${c.id}" ${c.id === o.categoryId ? 'selected' : ''}>${c.icon || ''} ${esc(c.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>التصنيف</label><select name="categoryId"><option value="">—</option>${D.categories('expense').map((c) => `<option value="${c.id}" ${c.id === o.categoryId ? 'selected' : ''}>${c.icon || ''} ${esc(D.catName(c))}</option>`).join('')}</select></div>
     <div class="field"><label>على مين</label>${personChips('personId', o.personId)}</div>
     <label class="check"><input type="checkbox" name="paused" ${o.paused ? 'checked' : ''}> متوقف مؤقتاً</label>
     <div class="row gap"><button class="btn pri grow">حفظ</button>${o.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
@@ -405,13 +406,18 @@ export function unpayObligation(id, date) {
 // ---------------- category ----------------
 export function categorySheet(c = {}) {
   c = { kind: 'expense', icon: '📦', ...c };
+  const [main0, sub0] = D.splitCat(c.name || '');
+  const mains = [...new Set(D.categories(c.kind).map((x) => D.splitCat(x.name)[0]))];
   openSheet(`
   <form id="ct">
     <h3>${c.id ? 'تعديل البند' : 'بند جديد'}</h3>
     <div class="grid2" style="grid-template-columns:80px 1fr">
       <div class="field"><label>رمز</label><input name="icon" value="${esc(c.icon)}" maxlength="4" style="text-align:center;font-size:22px"></div>
-      <div class="field"><label>الاسم</label><input name="name" value="${esc(c.name || '')}" ${c.id ? '' : 'autofocus'}></div>
+      <div class="field"><label>التصنيف الرئيسي</label><input name="main" list="ct-mains" value="${esc(main0)}" ${c.id ? '' : 'autofocus'}></div>
     </div>
+    <div class="field"><label>الفرعي (سيبه فاضي لو ده رئيسي)</label><input name="sub" value="${esc(sub0)}"></div>
+    <div class="field"><label>الاسم بالعربي (اختياري)</label><input name="ar" value="${esc(c.ar || '')}"></div>
+    <datalist id="ct-mains">${mains.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
     <div class="field"><label>النوع</label>${chips('kind', [{ value: 'expense', label: 'مصروف' }, { value: 'income', label: 'دخل' }], c.kind)}</div>
     <div class="field"><label>الميزانية في الشهر (اختياري)</label><div class="amount sm"><input name="budget" inputmode="decimal" value="${c.budget ?? ''}"><span>${CUR}</span></div></div>
     <div class="row gap"><button class="btn pri grow">حفظ</button>${c.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
@@ -420,14 +426,21 @@ export function categorySheet(c = {}) {
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f);
-      if (!d.name) { toast('اكتب الاسم'); return; }
+      const main = d.main.trim(), sub = d.sub.trim();
+      if (!main) { toast('اكتب التصنيف الرئيسي'); return; }
+      const name = sub ? main + D.CAT_SEP + sub : main;
       const b = num(d.budget);
-      D.put({ type: 'category', id: c.id, name: d.name, icon: d.icon, kind: d.kind, budget: b > 0 ? b : null, order: c.order ?? Date.now() });
+      // renaming a main category carries its sub-categories with it
+      if (c.id && !sub0 && !sub && main !== main0) {
+        for (const x of D.categories(c.kind)) if (D.splitCat(x.name)[1] && D.splitCat(x.name)[0] === main0) D.put({ ...x, name: main + D.CAT_SEP + D.splitCat(x.name)[1] });
+      }
+      if (sub && !D.categories(d.kind).some((x) => x.name === main && x.id !== c.id)) D.put({ type: 'category', kind: d.kind, name: main, icon: D.iconFor(main) || '🏷️', order: Date.now() });
+      D.put({ type: 'category', id: c.id, name, ar: d.ar.trim(), icon: d.icon, kind: d.kind, budget: b > 0 ? b : null, order: c.order ?? Date.now() });
       closeSheet(); toast('اتحفظ ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
       const list = D.txns().filter((t) => t.categoryId === c.id);
-      const how = await chooseSheet(`تمسح بند "${c.name}"؟`, list.length ? `عليه ${list.length} حركة.` : 'مفيش عليه حركات.', list.length ? [
+      const how = await chooseSheet(`تمسح بند "${D.catName(c)}"؟`, list.length ? `عليه ${list.length} حركة.` : 'مفيش عليه حركات.', list.length ? [
         { value: 'keep', label: 'امسح البند وسيب حركاته زي ما هي', cls: 'pri' },
         { value: 'all', label: 'امسح البند ومعاه حركاته (الفلوس هترجع للحسابات)', cls: 'danger' },
       ] : [{ value: 'all', label: 'امسح', cls: 'danger' }]);

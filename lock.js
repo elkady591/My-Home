@@ -1,5 +1,7 @@
 // Screen lock for this device: a PIN, and optionally the phone's fingerprint / face.
 // It only guards the screen; the data itself is protected by the encryption passphrase.
+import { tr } from './i18n.js';
+
 const PIN = 'bitna_pin';
 const BIO = 'bitna_bio';
 const AFTER_AWAY = 60 * 1000;
@@ -92,7 +94,7 @@ export function showLock(onForgot) {
     addEventListener('keydown', onKey);
     el.querySelector('.pinpad').onclick = (e) => { const k = e.target.dataset.k; if (k) press(k); };
     el.querySelector('.forgot').onclick = () => {
-      if (confirm('هتخرج من التطبيق على الجهاز ده، وتدخل تاني بمفتاح GitHub وكلمة سر التشفير. تكمّل؟')) onForgot();
+      if (confirm(tr('هتخرج من التطبيق على الجهاز ده، وتدخل تاني بمفتاح GitHub وكلمة سر التشفير. تكمّل؟'))) onForgot();
     };
     if (hasBio()) press('bio');
   });
