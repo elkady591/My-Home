@@ -51,6 +51,22 @@ function budgetBox(mb) {
   return `<div class="bar"><div class="bl"><span>ميزانية الشهر</span><span class="num">${money(mb.used, { dec: 0 })} <small class="muted">/ ${money(mb.limit, { dec: 0 })}</small></span></div><div class="track"><i class="${mb.level === 2 ? 'over' : mb.level === 1 ? 'near' : 'bud'}" style="width:${Math.min(100, mb.pct)}%"></i></div><div class="small muted">${mb.left >= 0 ? `باقي ${money(mb.left, { dec: 0 })} ${CUR}` : `عدّيتوها بـ ${money(-mb.left, { dec: 0 })} ${CUR}`}</div></div>`;
 }
 
+// a tap does one thing, holding the finger for half a second does another
+function onPress(el, tap, hold) {
+  let timer, held = false, x = 0, y = 0;
+  const stop = () => clearTimeout(timer);
+  el.onpointerdown = (e) => {
+    held = false; x = e.clientX; y = e.clientY;
+    stop();
+    if (e.button) return;
+    timer = setTimeout(() => { held = true; navigator.vibrate?.(30); hold(); }, 500);
+  };
+  el.onpointermove = (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); };
+  el.onpointerup = el.onpointercancel = el.onpointerleave = stop;
+  el.oncontextmenu = (e) => e.preventDefault();
+  el.onclick = () => { if (held) { held = false; return; } tap(); };
+}
+
 function bindLists(root) {
   root.querySelectorAll('[data-txn]').forEach((b) => (b.onclick = () => F.txnSheet(D.get(b.dataset.txn))));
   root.querySelectorAll('[data-task]').forEach((b) => (b.onclick = () => F.taskSheet(D.get(b.dataset.task))));
@@ -183,7 +199,7 @@ export function accounts(root) {
   root.querySelectorAll('[data-acc-who]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_accwho', b.dataset.accWho); accounts(root); }));
   root.querySelector('#tr').onclick = () => F.txnSheet({}, { kind: 'transfer' });
   root.querySelector('#arch')?.addEventListener('click', () => { sessionStorage.setItem('bitna_arch', showArch ? '0' : '1'); accounts(root); });
-  root.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => accountDetail(D.get(b.dataset.acc))));
+  root.querySelectorAll('[data-acc]').forEach((b) => onPress(b, () => accountDetail(D.get(b.dataset.acc)), () => F.accountSheet(D.get(b.dataset.acc))));
 }
 function accountDetail(a) {
   const b = D.balance(a);

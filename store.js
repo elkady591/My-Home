@@ -279,7 +279,8 @@ export function spendInfo(who = 'all') {
   const ids = new Set(liquidAccts.map((a) => a.id));
   const liquid = sum(liquidAccts.map(balance));
   const spentToday = sum(txns().filter((t) => t.kind === 'expense' && t.date === td && ids.has(t.accountId) && !t.obligationId && !t.noBalance).map((t) => t.amount));
-  const pending = pendingObligations(c, who);
+  // a bill paid from an account that is left out of the total is left out here too
+  const pending = pendingObligations(c, who).filter((p) => !get(p.o.accountId)?.excluded);
   const obl = sum(pending.map((p) => p.amount));
   const days = Math.max(1, daysBetween(new Date(), c.next));
   const daily0 = (liquid + spentToday - obl) / days;

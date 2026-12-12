@@ -439,3 +439,8 @@ svg.g { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 /* obligations: totals and partial payments */
 .mini.three { grid-template-columns: repeat(3, 1fr); }
 .occ .partial { font-size: 13px; color: var(--muted); align-self: center; }
+
+/* holding an account row opens its editor, without selecting text */
+.accrow { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+.check:has(input:disabled) { opacity: .45; }

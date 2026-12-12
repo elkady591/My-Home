@@ -236,11 +236,20 @@ export function accountSheet(a = {}) {
     <div class="row gap"><button class="btn pri grow">حفظ</button><button type="button" class="btn" id="cancel">إلغاء</button>${isNew ? '' : '<button type="button" class="btn danger" id="del">مسح</button>'}</div>
   </form>`, (s) => {
     const f = s.querySelector('#acc');
+    const spendable = () => ['cash', 'bank', 'wallet'].includes(f.querySelector('[name=kind]').value);
+    const followTotal = () => {
+      const box = f.querySelector('[name=inSpend]');
+      box.disabled = !f.querySelector('[name=included]').checked;
+      if (box.disabled) box.checked = false;
+    };
+    followTotal();
     f.addEventListener('change', (e) => {
+      if (e.target.name === 'included') { followTotal(); if (e.target.checked) f.querySelector('[name=inSpend]').checked = spendable(); return; }
       if (e.target.name !== 'kind') return;
       f.dataset.k = e.target.value;
       f.querySelector('.bal-l').textContent = balLabel(e.target.value, isNew);
-      f.querySelector('[name=inSpend]').checked = ['cash', 'bank', 'wallet'].includes(e.target.value);
+      f.querySelector('[name=inSpend]').checked = spendable();
+      followTotal();
       f.querySelector('[name=minus]').checked = e.target.value === 'credit';
     });
     f.onsubmit = (e) => {
