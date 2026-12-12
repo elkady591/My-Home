@@ -67,7 +67,22 @@ function onPress(el, tap, hold) {
   el.onclick = () => { if (held) { held = false; return; } tap(); };
 }
 
+// a tapped category block opens what was spent in it
+function bindTiles(root) {
+  root.querySelectorAll('.blk[data-ids]').forEach((b) => (b.onclick = (e) => {
+    e.preventDefault();
+    const list = b.dataset.ids.split(',').map((id) => D.get(id)).filter((t) => t && !t.deleted).sort((x, y) => y.date.localeCompare(x.date) || (y.createdAt || 0) - (x.createdAt || 0));
+    const total = D.sum(list.map((t) => t.amount));
+    openSheet(`<div class="ch"><h3>${esc(b.dataset.label)}</h3></div>
+      <div class="total">الإجمالي <b class="num">${money(total, { dec: 0 })} ${CUR}</b> · ${list.length} حركة</div>
+      <div class="list">${list.map(txnRow).join('') || '<p class="empty">—</p>'}</div>`, (s) => {
+      s.querySelectorAll('[data-txn]').forEach((x) => (x.onclick = () => F.txnSheet(D.get(x.dataset.txn))));
+    });
+  }));
+}
+
 function bindLists(root) {
+  bindTiles(root);
   root.querySelectorAll('[data-txn]').forEach((b) => (b.onclick = () => F.txnSheet(D.get(b.dataset.txn))));
   root.querySelectorAll('[data-task]').forEach((b) => (b.onclick = () => F.taskSheet(D.get(b.dataset.task))));
   root.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => F.toggleTask(b.dataset.toggle)));
