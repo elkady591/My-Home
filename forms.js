@@ -1,5 +1,5 @@
 import * as D from './store.js';
-import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, formData, chips } from './ui.js';
+import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, chooseSheet, formData, chips } from './ui.js';
 
 export function num(v) {
   const s = String(v ?? '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.').replace(/[,،\s]/g, '');
@@ -16,6 +16,8 @@ const accOptions = (accs, sel) => accs.map((a) => `<option value="${a.id}" ${a.i
 export function txnSheet(t = {}, preset = {}) {
   t = { kind: 'expense', date: D.today(), personId: D.S.me, accountId: localStorage.getItem('bitna_lastAcc'), ...preset, ...t };
   const accs = D.accounts().filter((a) => !a.archived || a.id === t.accountId || a.id === t.toAccountId);
+  // an old movement keeps its account even after that account was deleted
+  for (const id of [t.id && t.accountId, t.id && t.toAccountId]) { const a = id && D.get(id); if (a?.deleted) accs.push(a); }
   if (!accs.length) { toast('ضيف حساب الأول (كاش أو بنك)'); location.hash = '#accounts'; return; }
   if (!accs.find((a) => a.id === t.accountId)) t.accountId = (accs.find((a) => a.owner === D.S.me) || accs[0]).id;
   if (t.kind === 'transfer' && !t.toAccountId) t.toAccountId = (accs.find((a) => a.id !== t.accountId) || {}).id;
@@ -66,63 +68,85 @@ export function txnSheet(t = {}, preset = {}) {
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
       if (!(await confirmSheet('تمسح الحركة دي؟', 'امسح'))) return;
-      D.remove(t.id);
-      if (t.obligationId) {
-        const o = D.get(t.obligationId);
-        if (o?.paid) { const p = { ...o.paid }; for (const k in p) if (p[k] === t.id) delete p[k]; D.put({ ...o, paid: p }); }
-      }
+      removeTxn(t);
       toast('اتمسحت');
     });
   });
 }
 
 // ---------------- account ----------------
+const balLabel = (kind, isNew) => (kind === 'credit' ? (isNew ? 'المستحق (المبلغ الافتتاحي)' : 'المستحق عليك دلوقتي') : isNew ? 'المبلغ الافتتاحي' : 'الرصيد دلوقتي');
+const day = (v) => { const n = parseInt(v, 10); return n >= 1 && n <= 31 ? n : null; };
 export function accountSheet(a = {}) {
   const isNew = !a.id;
   a = { kind: 'cash', owner: D.S.me, ...a };
   const cur = isNew ? 0 : D.balance(a);
-  const shown = a.kind === 'credit' ? -cur : cur;
+  const shown = Math.abs(cur);
   openSheet(`
   <form id="acc" data-k="${a.kind}">
     <h3>${isNew ? 'حساب جديد' : 'تعديل الحساب'}</h3>
+    <div class="field"><label>النوع</label><select name="kind">${Object.entries(D.KINDS).map(([k, v]) => `<option value="${k}" ${k === a.kind ? 'selected' : ''}>${v.icon} ${v.label}</option>`).join('')}</select></div>
     <div class="field"><label>الاسم</label><input name="name" value="${esc(a.name || '')}" placeholder="مثلاً: CIB أو كاش البيت" ${isNew ? 'autofocus' : ''}></div>
-    <div class="field"><label>النوع</label>${chips('kind', Object.entries(D.KINDS).map(([k, v]) => ({ value: k, label: `${v.icon} ${v.label}` })), a.kind, 'wrap')}</div>
-    <div class="field"><label>بتاع مين</label>${personChips('owner', a.owner, true, 'مشترك', 'shared')}</div>
-    <div class="field"><label class="bal-l">${a.kind === 'credit' ? 'المستحق عليك دلوقتي' : 'الرصيد دلوقتي'}</label><div class="amount sm"><input name="bal" inputmode="decimal" value="${isNew ? '' : Math.round(shown * 100) / 100}" placeholder="0"><span>${CUR}</span></div></div>
+    <div class="field"><label class="bal-l">${balLabel(a.kind, isNew)}</label><div class="amount sm"><input name="bal" inputmode="decimal" value="${isNew ? '' : Math.round(shown * 100) / 100}" placeholder="0"><span>${CUR}</span></div></div>
+    <label class="check"><input type="checkbox" name="minus" ${cur < 0 || (isNew && a.kind === 'credit') ? 'checked' : ''}> الرصيد بالسالب (فلوس علينا)</label>
+    <div class="grid2">
+      <div class="field"><label>يوم الفاتورة</label><input name="billDay" type="number" inputmode="numeric" min="1" max="31" value="${a.billDay ?? ''}"></div>
+      <div class="field"><label>يوم السداد</label><input name="dueDay" type="number" inputmode="numeric" min="1" max="31" value="${a.dueDay ?? ''}"></div>
+    </div>
     <div class="field only-credit"><label>الحد الائتماني</label><input name="limit" inputmode="decimal" value="${a.limit ?? ''}"></div>
-    <label class="check"><input type="checkbox" name="inSpend" ${D.isLiquid(a) ? 'checked' : ''}> يتحسب في "تقدروا تصرفوا كام النهارده"</label>
+    <div class="field"><label>ملاحظات</label><textarea name="notes" rows="3">${esc(a.notes || '')}</textarea></div>
+    <div class="field"><label>بتاع مين</label>${personChips('owner', a.owner, true, 'مشترك', 'shared')}</div>
+    <label class="check"><input type="checkbox" name="included" ${a.excluded ? '' : 'checked'}> يتحسب في الإجمالي</label>
+    <label class="check"><input type="checkbox" name="inSpend" ${a.inSpend ?? ['cash', 'bank', 'wallet'].includes(a.kind) ? 'checked' : ''}> يتحسب في "تقدروا تصرفوا كام النهارده"</label>
     ${isNew ? '' : `<label class="check"><input type="checkbox" name="archived" ${a.archived ? 'checked' : ''}> مقفول (يستخبى من القوايم)</label>`}
-    <div class="row gap"><button class="btn pri grow">حفظ</button>${isNew ? '' : '<button type="button" class="btn danger" id="del">مسح</button>'}</div>
+    <div class="row gap"><button class="btn pri grow">حفظ</button><button type="button" class="btn" id="cancel">إلغاء</button>${isNew ? '' : '<button type="button" class="btn danger" id="del">مسح</button>'}</div>
   </form>`, (s) => {
     const f = s.querySelector('#acc');
     f.addEventListener('change', (e) => {
       if (e.target.name !== 'kind') return;
       f.dataset.k = e.target.value;
-      f.querySelector('.bal-l').textContent = e.target.value === 'credit' ? 'المستحق عليك دلوقتي' : 'الرصيد دلوقتي';
+      f.querySelector('.bal-l').textContent = balLabel(e.target.value, isNew);
       f.querySelector('[name=inSpend]').checked = ['cash', 'bank', 'wallet'].includes(e.target.value);
+      f.querySelector('[name=minus]').checked = e.target.value === 'credit';
     });
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f);
       if (!d.name) { toast('اكتب اسم الحساب'); return; }
       let target = num(d.bal || 0); if (!isFinite(target)) target = 0;
-      if (d.kind === 'credit') target = -Math.abs(target);
+      if (d.minus) target = -Math.abs(target);
       const opening = (+a.opening || 0) + (target - cur);
       D.put({
         type: 'account', id: a.id, name: d.name, kind: d.kind, owner: d.owner, opening,
-        limit: d.kind === 'credit' ? num(d.limit) || null : null, inSpend: d.inSpend, archived: !!d.archived, order: a.order ?? Date.now(),
+        limit: d.kind === 'credit' ? num(d.limit) || null : null, inSpend: d.inSpend, excluded: !d.included, billDay: day(d.billDay), dueDay: day(d.dueDay), notes: (d.notes || '').trim(), archived: !!d.archived, order: a.order ?? Date.now(),
       });
       closeSheet(); toast('اتحفظ ✓');
     };
+    s.querySelector('#cancel').onclick = () => closeSheet();
     s.querySelector('#del')?.addEventListener('click', async () => {
-      const n = D.txns().filter((t) => t.accountId === a.id || t.toAccountId === a.id).length;
-      if (n) { toast(`الحساب عليه ${n} حركة. اقفله بدل ما تمسحه`); return; }
-      if (!(await confirmSheet(`تمسح حساب "${a.name}"؟`, 'امسح'))) return;
-      D.remove(a.id); toast('اتمسح');
+      const list = D.txns().filter((t) => t.accountId === a.id || t.toAccountId === a.id);
+      const how = await chooseSheet(`تمسح حساب "${a.name}"؟`, list.length ? `عليه ${list.length} حركة.` : 'مفيش عليه حركات.', list.length ? [
+        { value: 'keep', label: 'امسح الحساب وسيب حركاته في السجل', cls: 'pri' },
+        { value: 'all', label: 'امسح الحساب ومعاه كل حركاته', cls: 'danger' },
+      ] : [{ value: 'all', label: 'امسح', cls: 'danger' }]);
+      if (!how) return;
+      if (how === 'keep') D.put({ ...D.get(a.id), deleted: true });
+      else {
+        if (list.some((t) => t.kind === 'transfer') && !(await confirmSheet('فيه تحويلات على الحساب ده. مسحها هيغيّر أرصدة الحسابات التانية. متأكد؟', 'امسح الكل'))) return;
+        for (const t of list) removeTxn(t);
+        D.remove(a.id);
+      }
+      toast('اتمسح');
     });
   });
 }
 
+// removes a movement and un-marks the obligation it had paid
+function removeTxn(t) {
+  D.remove(t.id);
+  const o = t.obligationId && D.get(t.obligationId);
+  if (o?.paid) { const p = { ...o.paid }; for (const k in p) if (p[k] === t.id) delete p[k]; D.put({ ...o, paid: p }); }
+}
 // ---------------- task ----------------
 export function taskSheet(t = {}, preset = {}) {
   t = { assignee: D.S.me, ...preset, ...t };
@@ -270,10 +294,16 @@ export function categorySheet(c = {}) {
       closeSheet(); toast('اتحفظ ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
-      if (!(await confirmSheet(`تمسح بند "${c.name}"؟ الحركات بتاعته هتبقى من غير تصنيف`, 'امسح'))) return;
-      D.remove(c.id); toast('اتمسح');
+      const list = D.txns().filter((t) => t.categoryId === c.id);
+      const how = await chooseSheet(`تمسح بند "${c.name}"؟`, list.length ? `عليه ${list.length} حركة.` : 'مفيش عليه حركات.', list.length ? [
+        { value: 'keep', label: 'امسح البند وسيب حركاته زي ما هي', cls: 'pri' },
+        { value: 'all', label: 'امسح البند ومعاه حركاته (الفلوس هترجع للحسابات)', cls: 'danger' },
+      ] : [{ value: 'all', label: 'امسح', cls: 'danger' }]);
+      if (!how) return;
+      if (how === 'keep') D.put({ ...D.get(c.id), deleted: true });
+      else { for (const t of list) removeTxn(t); D.remove(c.id); }
+      toast('اتمسح');
     });
   });
 }
-
 export { money };

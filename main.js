@@ -158,7 +158,7 @@ function whoScreen() {
 }
 
 async function start(h, key, seed) {
-  screen('<p class="muted">بيفك التشفير...</p>');
+  screen(seed ? '<p class="muted">بيحفظ البيانات أول مرة... ممكن ياخد دقيقة، ماتقفلش الصفحة</p>' : '<p class="muted">بيفتح...</p>');
   await D.connect(backend, h, key);
   if (seed) await seed();
   else if (backend.sync) { await backend.sync(); await D.settled(); }

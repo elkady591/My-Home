@@ -1,5 +1,5 @@
 import * as D from './store.js';
-import { esc, money, CUR, toast, download, parseCSV, confirmSheet, formData, fmtDay } from './ui.js';
+import { esc, money, CUR, toast, download, csv, parseCSV, confirmSheet, formData, fmtDay } from './ui.js';
 import { num } from './forms.js';
 
 const top = (t) => `<header class="top"><a class="ib" href="#more" aria-label="رجوع">→</a><h1>${t}</h1><div class="acts"></div></header>`;
@@ -68,14 +68,40 @@ export function parseAndroMoney(text) {
   return { txns: out, accts: [...accts.keys()], opening, cats, skipped };
 }
 
+export function toAndroMoney() {
+  const name = (id) => D.get(id)?.name || '';
+  const ymd = (d) => d.replace(/-/g, '');
+  const rows = [['Id', 'Currency', 'Amount', 'Category', 'Sub-category', 'Date', 'Expense(Transfer Out)', 'Income(Transfer In)', 'Note', 'Periodic', 'Project', 'Payee/Payer', 'uid', 'Time']];
+  let n = 0;
+  const add = (amount, cat, sub, date, from, to, note, place, uid) => rows.push([++n, 'EGP', amount, cat, sub, ymd(date), from, to, note, '', '', place, uid, '']);
+  const txns = D.txns().sort((a, b) => a.date.localeCompare(b.date));
+  // opening balances, written the way AndroMoney writes them
+  const first = txns[0]?.date || D.today();
+  for (const a of D.all('account')) {
+    const o = +a.opening || 0;
+    if (o) add(Math.abs(o), 'SYSTEM', 'INIT_AMOUNT', first, o < 0 ? a.name : '', o > 0 ? a.name : '', '', '', 'open:' + a.id);
+  }
+  for (const t of txns) {
+    const cat = t.kind === 'transfer' ? '' : name(t.categoryId);
+    add(t.amount, cat, '', t.date, t.kind === 'income' ? '' : name(t.accountId), t.kind === 'income' ? name(t.accountId) : t.kind === 'transfer' ? name(t.toAccountId) : '', t.note || '', t.place || '', t.importId?.replace(/^am:/, '') || t.id);
+  }
+  return csv(rows);
+}
+
 export function importView(root) {
-  root.innerHTML = `${top('استيراد من AndroMoney')}
+  root.innerHTML = `${top('تصدير واستيراد CSV')}
+  <section class="card">
+    <h2>تصدير</h2>
+    <p class="muted">ملف فيه كل الحسابات والحركات بنفس أعمدة AndroMoney، ويتفتح على Excel. <b>الملف مش متشفّر</b>.</p>
+    <button class="btn pri full" id="ex">⬇︎ صدّر CSV</button>
+  </section>
   <section class="card">
     <h2>إزاي تطلّع الملف من AndroMoney</h2>
     <ol class="steps"><li>افتح AndroMoney ← <b>الإعدادات</b> (أو More)</li><li>اختار <b>Backup / Restore</b> أو <b>Export</b></li><li>اختار <b>Export CSV</b> وابعت الملف لنفسك (إيميل أو درايف)</li><li>اختاره من هنا ⬇︎</li></ol>
     <label class="btn pri full file"><input type="file" id="file" accept=".csv,text/csv,text/plain" hidden>اختار ملف CSV</label>
   </section>
   <div id="prev"></div>`;
+  root.querySelector('#ex').onclick = () => download(`my-home-${D.today()}.csv`, toAndroMoney(), 'text/csv;charset=utf-8');
   root.querySelector('#file').onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;

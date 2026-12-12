@@ -106,12 +106,12 @@ export function personName(id) {
   if (id === 'both' || id === 'shared') return 'الاتنين';
   return people().find((p) => p.id === id)?.name || '—';
 }
-export const accounts = () => all('account').sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, 'ar'));
+export const accounts = () => all('account').filter((a) => !a.deleted).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, 'ar'));
 export const txns = () => all('txn');
-export const categories = (kind) => all('category').filter((c) => !kind || c.kind === kind).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+export const categories = (kind) => all('category').filter((c) => !c.deleted && (!kind || c.kind === kind)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 export const tasks = () => all('task');
 export const obligations = () => all('obligation');
-export const isLiquid = (a) => a.inSpend ?? ['cash', 'bank', 'wallet'].includes(a.kind);
+export const isLiquid = (a) => !a.excluded && (a.inSpend ?? ['cash', 'bank', 'wallet'].includes(a.kind));
 
 export const sum = (arr) => arr.reduce((s, x) => s + (+x || 0), 0);
 

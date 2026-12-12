@@ -61,7 +61,7 @@ export function home(root) {
   const cyc = D.txns().filter((t) => t.kind === 'expense' && D.inRange(t, D.iso(c.start), D.iso(c.end)));
   const cycTotal = D.sum(cyc.map((t) => t.amount));
   const budgets = Object.fromEntries(D.categories('expense').filter((x) => x.budget).map((x) => [x.id, x.budget]));
-  const accs = D.accounts().filter((a) => !a.archived);
+  const accs = D.accounts().filter((a) => !a.archived && !a.excluded);
   const owners = [...D.people().map((p) => p.id), 'shared'];
   const perOwner = owners.map((o) => {
     const l = accs.filter((a) => a.owner === o && a.kind !== 'credit');
@@ -131,35 +131,46 @@ export function accounts(root) {
   const all = D.accounts();
   const showArch = sessionStorage.getItem('bitna_arch') === '1';
   const accs = all.filter((a) => showArch || !a.archived);
-  const groups = [...D.people().map((p) => ({ id: p.id, name: 'مع ' + p.name })), { id: 'shared', name: 'مشترك' }];
-  const assets = D.sum(accs.filter((a) => a.kind !== 'credit' && !a.archived).map(D.balance));
-  const owed = -D.sum(accs.filter((a) => a.kind === 'credit' && !a.archived).map(D.balance));
+  // each person has their own total; shared accounts are listed separately
+  const tabs = [...D.people().map((p) => ({ id: p.id, name: p.name })), { id: 'shared', name: 'المشترك' }, { id: 'all', name: 'الكل' }];
+  const saved = sessionStorage.getItem('bitna_accwho');
+  const who = tabs.some((x) => x.id === saved) ? saved : D.S.me;
+  const ownerOf = (a) => a.owner || 'shared';
+  const personal = who !== 'all' && who !== 'shared';
+  const mine = accs.filter((a) => who === 'all' || ownerOf(a) === who);
+  const shared = personal ? accs.filter((a) => ownerOf(a) === 'shared') : [];
+  const counted = mine.filter((a) => !a.excluded);
+  const sharedCounted = shared.filter((a) => !a.excluded);
+  const outside = [...mine, ...shared].filter((a) => a.excluded);
+  const sharedTotal = D.sum(sharedCounted.filter((a) => !a.archived).map(D.balance));
+  const bals = counted.filter((a) => !a.archived).map(D.balance);
+  const assets = D.sum(bals.filter((b) => b > 0));
+  const debts = D.sum(bals.filter((b) => b < 0));
+  const amount = (v) => `<span dir="ltr">${money(v, { dec: 0 })}</span> ${CUR}`;
+  const row = (a) => {
+    const b = D.balance(a);
+    const who = a.owner === 'shared' || !a.owner ? 'مشترك' : D.personName(a.owner);
+    return `<button class="accrow ${a.archived ? 'arch' : ''}" data-acc="${a.id}"><span class="ic">${D.KINDS[a.kind]?.icon || '💰'}</span><span class="grow"><span class="t">${esc(a.name)}</span><span class="s">${esc(who)}${a.kind === 'credit' && a.limit ? ` · متاح ${money(a.limit + b, { dec: 0 })}` : ''}${a.dueDay ? ` · السداد يوم ${a.dueDay}` : ''}${a.archived ? ' · مقفول' : ''}</span></span><b class="num ${b < 0 ? 'neg' : 'pos'}">${amount(b)}</b></button>`;
+  };
   root.innerHTML = `
   ${top('فلوسنا', { actions: '<button class="ib" id="tr" aria-label="تحويل">🔁</button><button class="ib pri" id="add" aria-label="حساب جديد">+</button>' })}
-  <section class="hero slim">
-    <div class="mini">
-      <div><span>معانا</span><b class="num">${money(assets, { dec: 0 })}</b></div>
-      <div><span>علينا (كريدت)</span><b class="num">${money(owed, { dec: 0 })}</b></div>
-      <div><span>الصافي</span><b class="num">${money(assets - owed, { dec: 0 })}</b></div>
-    </div>
+  <div class="seg">${tabs.map((x) => `<button data-acc-who="${x.id}" class="${x.id === who ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>
+  <section class="card totals">
+    <div class="pos"><span>إجمالي الفلوس</span><b class="num">${amount(assets)}</b></div>
+    <div class="neg"><span>إجمالي اللي علينا</span><b class="num">${amount(debts)}</b></div>
+    <div class="bal ${assets + debts < 0 ? 'minus' : ''}"><span>الرصيد</span><b class="num">${amount(assets + debts)}</b></div>
   </section>
-  ${groups.map((g) => {
-    const l = accs.filter((a) => (a.owner || 'shared') === g.id);
-    if (!l.length) return '';
-    return `<section class="card"><div class="ch"><h2><span class="dot pc-${g.id}"></span>${esc(g.name)}</h2><b class="num">${money(D.sum(l.filter((a) => a.kind !== 'credit').map(D.balance)), { dec: 0 })}</b></div>
-      ${l.map((a) => {
-        const b = D.balance(a);
-        const credit = a.kind === 'credit';
-        return `<button class="item ${a.archived ? 'arch' : ''}" data-acc="${a.id}"><span class="ic">${D.KINDS[a.kind]?.icon || '💰'}</span><span class="grow"><span class="t">${esc(a.name)}</span><span class="s">${D.KINDS[a.kind]?.label || ''}${credit && a.limit ? ` · متاح ${money(a.limit + b, { dec: 0 })}` : ''}${a.archived ? ' · مقفول' : ''}</span></span><span class="num ${b < 0 ? 'out' : ''}">${credit ? (b < 0 ? 'مستحق ' + money(-b) : money(b)) : money(b)}</span></button>`;
-      }).join('')}</section>`;
-  }).join('') || '<section class="card"><p class="empty">لسه مفيش حسابات. ابدأ بالكاش اللي معاك ومعاها، وبعدين البنوك والكريدت.</p></section>'}
+  ${counted.length ? `<section class="card acclist2">${counted.map(row).join('')}</section>` : ''}
+  ${sharedCounted.length ? `<h3 class="outhead">حسابات مشتركة · ${amount(sharedTotal)} (مش داخلة في الإجمالي فوق)</h3><section class="card acclist2">${sharedCounted.map(row).join('')}</section>` : ''}
+  ${outside.length ? `<h3 class="outhead">خارج الإجمالي</h3><section class="card acclist2">${outside.map(row).join('')}</section>` : ''}
+  ${mine.length || shared.length ? '' : '<section class="card"><p class="empty">لسه مفيش حسابات. ابدأ بالكاش اللي معاك ومعاها، وبعدين البنوك والكريدت.</p></section>'}
   ${all.some((a) => a.archived) ? `<button class="btn ghost full" id="arch">${showArch ? 'خبّي الحسابات المقفولة' : 'اعرض الحسابات المقفولة'}</button>` : ''}`;
-  root.querySelector('#add').onclick = () => F.accountSheet();
+  root.querySelector('#add').onclick = () => F.accountSheet(who === 'all' ? {} : { owner: who });
+  root.querySelectorAll('[data-acc-who]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_accwho', b.dataset.accWho); accounts(root); }));
   root.querySelector('#tr').onclick = () => F.txnSheet({}, { kind: 'transfer' });
   root.querySelector('#arch')?.addEventListener('click', () => { sessionStorage.setItem('bitna_arch', showArch ? '0' : '1'); accounts(root); });
   root.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => accountDetail(D.get(b.dataset.acc))));
 }
-
 function accountDetail(a) {
   const b = D.balance(a);
   const list = D.txns().filter((t) => t.accountId === a.id || t.toAccountId === a.id).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 30);
@@ -305,7 +316,7 @@ export function more(root) {
     ['#obligations', '📅', 'الالتزامات', 'إيجار، أقساط، جمعيات'],
     ['#budgets', '🎯', 'البنود والميزانيات', 'حد لكل بند في الشهر'],
     ['#wish', '🛍️', 'عايز أشتري', 'تساوي كام يوم من مصروفكم؟'],
-    ['#import', '📥', 'استيراد من AndroMoney', 'هات بياناتك القديمة'],
+    ['#import', '📥', 'تصدير واستيراد CSV', 'ملف Excel، أو هات بياناتك من AndroMoney'],
     ['#backup', '💾', 'نسخة احتياطية', 'نزّل أو رجّع كل البيانات'],
     ['#settings', '⚙️', 'الإعدادات', 'الأسماء، يوم القبض، الأمان'],
   ];

@@ -56,6 +56,17 @@ export function confirmSheet(msg, okText = 'أيوه', danger = true) {
   });
 }
 
+// A question with several answers; resolves to the chosen value, or null if dismissed.
+export function chooseSheet(msg, note, options) {
+  return new Promise((res) => {
+    let done = false;
+    openSheet(`<h3>${esc(msg)}</h3><p class="muted">${esc(note)}</p>${options.map((o, i) => `<button class="btn full ${o.cls || ''}" data-i="${i}">${esc(o.label)}</button>`).join('')}<button class="btn ghost full" data-i="-1">إلغاء</button>`, (s) => {
+      s.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { done = true; closeSheet(); res(options[+b.dataset.i]?.value ?? null); }));
+      return () => { if (!done) res(null); };
+    });
+  });
+}
+
 export function formData(form) {
   const o = {};
   for (const [k, v] of new FormData(form)) o[k] = typeof v === 'string' ? v.trim() : v;
