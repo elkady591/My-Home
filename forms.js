@@ -1,5 +1,5 @@
 import * as D from './store.js';
-import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, chooseSheet, formData, chips } from './ui.js';
+import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, chooseSheet, formData, chips, accIcon, ico } from './ui.js';
 
 export function num(v) {
   const s = String(v ?? '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.').replace(/[,،\s]/g, '');
@@ -13,58 +13,188 @@ const personChips = (name, sel, withBoth = true, bothLabel = 'الاتنين', b
 const accOptions = (accs, sel) => accs.map((a) => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${D.KINDS[a.kind]?.icon || ''} ${esc(a.name)} · ${esc(D.personName(a.owner))}</option>`).join('');
 
 // ---------------- transaction ----------------
+const CAT_SEP = ' - ';
+const splitCat = (name) => { const i = name.indexOf(CAT_SEP); return i < 0 ? [name, ''] : [name.slice(0, i), name.slice(i + CAT_SEP.length)]; };
+
+// Calculator for the amount field: + - × ÷ with the usual precedence, no eval.
+export function calc(expr) {
+  const tokens = String(expr).match(/\d+(\.\d+)?|\.\d+|[+\-×÷]/g) || [];
+  const nums = [], ops = [];
+  const rank = (o) => (o === '+' || o === '-' ? 1 : 2);
+  const apply = () => { const b = nums.pop(), a = nums.pop(), o = ops.pop(); nums.push(o === '+' ? a + b : o === '-' ? a - b : o === '×' ? a * b : a / b); };
+  let wantNumber = true;
+  for (const k of tokens) {
+    if (/[\d.]/.test(k)) { if (!wantNumber) return NaN; nums.push(+k); wantNumber = false; }
+    else { if (wantNumber) return NaN; while (ops.length && rank(ops.at(-1)) >= rank(k)) apply(); ops.push(k); wantNumber = true; }
+  }
+  if (wantNumber && ops.length) ops.pop();
+  while (ops.length) apply();
+  return nums.length ? Math.round(nums[0] * 100) / 100 : NaN;
+}
+
+// Two columns: main categories on one side, the chosen one's sub-categories on the other.
+function catGroups(kind) {
+  const groups = new Map();
+  for (const c of D.categories(kind)) {
+    const [main, sub] = splitCat(c.name);
+    if (!groups.has(main)) groups.set(main, { main, own: null, subs: [] });
+    const g = groups.get(main);
+    if (sub) g.subs.push({ c, label: sub }); else g.own = c;
+  }
+  return [...groups.values()];
+}
+function mostUsed(kind) {
+  const n = new Map();
+  for (const t of D.txns()) if (t.kind === kind && t.categoryId) n.set(t.categoryId, (n.get(t.categoryId) || 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => D.get(id)).filter((c) => c && !c.deleted).slice(0, 8);
+}
+const subRow = (c, label, selected) => `<label class="subrow"><input type="radio" name="categoryId" value="${c.id}" ${c.id === selected ? 'checked' : ''}><span>${c.icon || ''} ${esc(label)}</span></label>`;
+
+function catPicker(kind, selected) {
+  const groups = catGroups(kind), used = mostUsed(kind);
+  const current = D.get(selected);
+  let open = current ? splitCat(current.name)[0] : used.length ? '★' : groups.find((g) => g.subs.length)?.main || groups[0]?.main;
+  const panes = [];
+  if (used.length) panes.push({ key: '★', icon: '⭐', title: 'الأكتر استخداماً', rows: used.map((c) => [c, c.name]) });
+  for (const g of groups) panes.push({ key: g.main, icon: g.own?.icon || g.subs[0]?.c.icon || '🏷️', title: g.main, rows: [...(g.own ? [[g.own, g.subs.length ? 'عام' : g.main]] : []), ...g.subs.map((x) => [x.c, x.label])] });
+  if (!panes.some((p) => p.key === open)) open = panes[0]?.key;
+  // the selected radio must exist only once, so "most used" does not pre-check
+  return `<div class="cols"><div class="mains">${panes.map((p, i) => `<button type="button" data-pane="${i}" class="${p.key === open ? 'on' : ''}"><i>${p.icon}</i><span>${esc(p.title)}</span></button>`).join('')}</div>
+    <div class="subs">${panes.map((p, i) => `<div data-of="${i}" ${p.key === open ? '' : 'hidden'}>${p.rows.map(([c, label]) => subRow(c, label, p.key === '★' ? '' : selected)).join('')}</div>`).join('')}</div></div>`;
+}
+const KEYS = ['AC', 'DEL', 'OK', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', '0', '.', '+'];
+const WEEK = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+
 export function txnSheet(t = {}, preset = {}) {
-  t = { kind: 'expense', date: D.today(), personId: D.S.me, accountId: localStorage.getItem('bitna_lastAcc'), ...preset, ...t };
+  const now = new Date();
+  t = { kind: 'expense', date: D.today(), time: t.id ? '' : now.toTimeString().slice(0, 5), personId: D.S.me, accountId: localStorage.getItem('bitna_lastAcc'), ...preset, ...t };
   const accs = D.accounts().filter((a) => !a.archived || a.id === t.accountId || a.id === t.toAccountId);
   // an old movement keeps its account even after that account was deleted
   for (const id of [t.id && t.accountId, t.id && t.toAccountId]) { const a = id && D.get(id); if (a?.deleted) accs.push(a); }
   if (!accs.length) { toast('ضيف حساب الأول (كاش أو بنك)'); location.hash = '#accounts'; return; }
   if (!accs.find((a) => a.id === t.accountId)) t.accountId = (accs.find((a) => a.owner === D.S.me) || accs[0]).id;
-  if (t.kind === 'transfer' && !t.toAccountId) t.toAccountId = (accs.find((a) => a.id !== t.accountId) || {}).id;
-  const catOpts = (kind) => D.categories(kind).map((c) => ({ value: c.id, label: `${c.icon || ''} ${esc(c.name)}`, cls: 'k-' + kind }));
+  if (!t.toAccountId) t.toAccountId = (accs.find((a) => a.id !== t.accountId) || {}).id;
   const KL = { expense: 'مصروف', income: 'دخل', transfer: 'تحويل' };
+  const projects = [...new Set(D.txns().map((x) => x.project).filter(Boolean))];
+  const row = (icon, label, control, cls = '') => `<div class="frow ${cls}"><span class="fic">${ico(icon)}</span><span class="fl">${label}</span><div class="fv">${control}</div></div>`;
 
   openSheet(`
   <form id="tx" data-kind="${t.kind}" autocomplete="off">
-    <div class="seg">${Object.keys(KL).map((k) => `<label><input type="radio" name="kind" value="${k}" ${t.kind === k ? 'checked' : ''}><span>${KL[k]}</span></label>`).join('')}</div>
-    <div class="amount"><input name="amount" inputmode="decimal" placeholder="0" value="${t.amount ?? ''}" autofocus><span>${CUR}</span></div>
-    <div class="field only-cat"><label>التصنيف</label>${chips('categoryId', [...catOpts('expense'), ...catOpts('income')], t.categoryId, 'wrap')}</div>
-    <div class="field"><label class="lbl-from">${t.kind === 'income' ? 'دخل في حساب' : 'من حساب'}</label><select name="accountId">${accOptions(accs, t.accountId)}</select></div>
-    <div class="field only-transfer"><label>لحساب</label><select name="toAccountId">${accOptions(accs, t.toAccountId)}</select></div>
-    <div class="field"><label>مين</label>${personChips('personId', t.personId)}</div>
-    <div class="grid2">
-      <div class="field"><label>التاريخ</label><input type="date" name="date" value="${t.date}"></div>
-      <div class="field"><label>المكان</label><input name="place" list="dl-places" value="${esc(t.place || '')}" placeholder="مثلاً: كارفور"></div>
+    <div class="tabs">${Object.keys(KL).map((k) => `<label><input type="radio" name="kind" value="${k}" ${t.kind === k ? 'checked' : ''}><span>${KL[k]}</span></label>`).join('')}</div>
+    <button type="button" class="amountbox" id="amountbox"><b id="shown">0</b><span>${CUR}</span></button>
+    <input type="hidden" name="amount" value="${t.amount ?? ''}">
+    <div class="keypad" hidden>${KEYS.map((k) => `<button type="button" data-k="${k}" class="${k === 'AC' ? 'ac' : k === 'DEL' ? 'del' : k === 'OK' ? 'ok' : k === '0' ? 'zero' : /[÷×+\-]/.test(k) ? 'op' : ''}">${k}</button>`).join('')}</div>
+    <div class="daterow"><button type="button" data-step="-1" aria-label="اليوم اللي قبله">${ico('prev')}</button><input type="date" name="date" value="${t.date}"><input type="time" name="time" value="${t.time || ''}"><button type="button" data-step="1" aria-label="اليوم اللي بعده">${ico('next')}</button></div>
+    ${row('tag', 'التصنيف', `<button type="button" class="pick" id="pickcat">اختار</button>`, 'only-cat')}
+    <div class="catpick only-cat" hidden>
+      <div id="cats">${catPicker(t.kind === 'income' ? 'income' : 'expense', t.categoryId)}</div>
+      <button type="button" class="addcat" id="addcat">+ تصنيف جديد</button>
+      <div class="newcat" hidden><input id="newmain" list="dl-mains" placeholder="الرئيسي (مثلاً: شخصي)"><input id="newsub" placeholder="الفرعي (اختياري)"><button type="button" class="btn sm" id="savecat">ضيف</button></div>
+      <datalist id="dl-mains"></datalist>
     </div>
-    <div class="field"><label>ملاحظة</label><input name="note" value="${esc(t.note || '')}"></div>
+    ${row('wallet', `<span class="lbl-from">${t.kind === 'income' ? 'في حساب' : 'من حساب'}</span>`, `<select name="accountId">${accOptions(accs, t.accountId)}</select>`)}
+    ${row('swap', 'لحساب', `<select name="toAccountId">${accOptions(accs, t.toAccountId)}</select>`, 'only-transfer')}
+    ${row('user', 'مين', personChips('personId', t.personId))}
+    ${row('file', 'المشروع', `<input name="project" list="dl-projects" value="${esc(t.project || '')}" placeholder="—">`)}
+    ${row('shop', 'المكان', `<input name="place" list="dl-places" value="${esc(t.place || '')}" placeholder="—">`)}
+    ${t.id ? '' : row('repeat', 'التكرار', `<select name="periodic"><option value="">مرة واحدة</option><option value="weekly">كل أسبوع</option><option value="monthly">كل شهر</option></select>`, 'only-expense')}
+    ${row('note', 'ملاحظة', `<input name="note" value="${esc(t.note || '')}" placeholder="—">`)}
+    <div class="status">
+      <label class="check"><input type="checkbox" name="inBalance" ${t.noBalance ? '' : 'checked'}> يتحسب في رصيد الحساب</label>
+      <label class="check only-expense"><input type="checkbox" name="inBudget" ${t.noBudget ? '' : 'checked'}> يتحسب في الميزانية</label>
+    </div>
     <datalist id="dl-places">${D.knownPlaces().map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
-    <div class="row gap"><button class="btn pri grow">${t.id ? 'حفظ التعديل' : 'سجّل'}</button>${t.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
+    <datalist id="dl-projects">${projects.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
+    <div class="savebar">${t.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : '<button type="submit" class="btn" value="next">حفظ وإضافة كمان</button>'}<button type="submit" class="btn pri grow" value="save">${t.id ? 'حفظ التعديل' : 'حفظ'}</button></div>
   </form>`, (s) => {
     const f = s.querySelector('#tx');
+    const pad = s.querySelector('.keypad'), pick = s.querySelector('.catpick'), box = s.querySelector('.newcat');
+    let expr = String(t.amount ?? '');
+    const showAmount = () => {
+      s.querySelector('#shown').textContent = expr || '0';
+      const v = calc(expr);
+      f.amount.value = isFinite(v) ? v : '';
+    };
+    showAmount();
+    if (!t.id && !t.amount) pad.hidden = false;
+    s.querySelector('#amountbox').onclick = () => { pad.hidden = !pad.hidden; };
+    pad.onclick = (e) => {
+      const k = e.target.dataset?.k;
+      if (!k) return;
+      if (k === 'AC') expr = '';
+      else if (k === 'DEL') expr = expr.slice(0, -1);
+      else if (k === 'OK') { const v = calc(expr); expr = isFinite(v) ? String(v) : ''; pad.hidden = true; }
+      else if (/[÷×+\-]/.test(k)) { if (expr) expr = /[÷×+\-]$/.test(expr) ? expr.slice(0, -1) + k : expr + k; }
+      else if (k !== '.' || !/\.\d*$/.test(expr)) expr += k;
+      showAmount();
+    };
+
+    s.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => { f.date.value = D.iso(D.addDays(D.parseISO(f.date.value || D.today()), +b.dataset.step)); }));
+
+    const kindNow = () => (f.dataset.kind === 'income' ? 'income' : 'expense');
+    const chosenCat = () => D.get(f.querySelector('input[name=categoryId]:checked')?.value);
+    const showCat = () => { const c = chosenCat(); s.querySelector('#pickcat').textContent = c ? `${c.icon || ''} ${c.name}` : 'اختار'; };
+    const fillMains = () => { s.querySelector('#dl-mains').innerHTML = [...new Set(D.categories(kindNow()).map((c) => splitCat(c.name)[0]))].map((m) => `<option value="${esc(m)}">`).join(''); };
+    showCat(); fillMains();
+    s.querySelector('#pickcat').onclick = () => { pick.hidden = !pick.hidden; pad.hidden = true; };
+    s.querySelector('#cats').addEventListener('change', () => { showCat(); pick.hidden = true; });
+    s.querySelector('#cats').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pane]');
+      if (!b) return;
+      s.querySelectorAll('[data-pane]').forEach((x) => x.classList.toggle('on', x === b));
+      s.querySelectorAll('[data-of]').forEach((x) => (x.hidden = x.dataset.of !== b.dataset.pane));
+    });
+    s.querySelector('#addcat').onclick = () => { box.hidden = false; s.querySelector('#newmain').focus(); };
+    const saveCat = () => {
+      const main = s.querySelector('#newmain').value.trim(), sub = s.querySelector('#newsub').value.trim();
+      if (!main) { toast('اكتب اسم التصنيف'); return; }
+      const name = sub ? main + CAT_SEP + sub : main, kind = kindNow();
+      const same = D.categories(kind).find((c) => c.name.trim() === name);
+      const id = same?.id || D.uid();
+      if (!same) D.put({ type: 'category', id, kind, name, icon: '🏷️', order: Date.now() });
+      s.querySelector('#cats').innerHTML = catPicker(kind, id);
+      s.querySelector('#newmain').value = ''; s.querySelector('#newsub').value = '';
+      box.hidden = true; pick.hidden = true;
+      showCat(); fillMains();
+    };
+    s.querySelector('#savecat').onclick = saveCat;
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveCat(); } });
+
     f.addEventListener('change', (e) => {
       if (e.target.name !== 'kind') return;
       const k = e.target.value;
+      const before = f.dataset.kind;
       f.dataset.kind = k;
-      f.querySelectorAll('input[name=categoryId]').forEach((r) => { if (!r.closest('.k-' + k)) r.checked = false; });
-      f.querySelector('.lbl-from').textContent = k === 'income' ? 'دخل في حساب' : 'من حساب';
+      s.querySelector('.lbl-from').textContent = k === 'income' ? 'في حساب' : 'من حساب';
+      if (k !== 'transfer' && k !== before) { s.querySelector('#cats').innerHTML = catPicker(k, ''); showCat(); fillMains(); }
     });
+
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f);
-      const amount = num(d.amount);
-      if (!(amount > 0)) { toast('اكتب المبلغ'); return; }
+      const amount = calc(expr);
+      if (!(amount > 0)) { toast('اكتب المبلغ'); pad.hidden = false; return; }
       if (d.kind === 'transfer' && d.accountId === d.toAccountId) { toast('اختار حسابين مختلفين'); return; }
       const o = {
-        type: 'txn', id: t.id, kind: d.kind, amount, accountId: d.accountId, personId: d.personId || D.S.me,
-        date: d.date || D.today(), place: d.place, note: d.note,
+        type: 'txn', id: t.id || D.uid(), kind: d.kind, amount, accountId: d.accountId, personId: d.personId || D.S.me,
+        date: d.date || D.today(), time: d.time || '', place: d.place, note: d.note, project: d.project,
+        noBalance: !d.inBalance, noBudget: d.kind === 'expense' && !d.inBudget,
       };
       if (d.kind === 'transfer') o.toAccountId = d.toAccountId; else o.categoryId = d.categoryId || '';
       for (const k of ['obligationId', 'importId', 'createdAt']) if (t[k]) o[k] = t[k];
       if (!o.createdAt) o.createdAt = Date.now();
+      // a repeating expense also becomes an obligation, already paid for this date
+      if (d.periodic && d.kind === 'expense') {
+        const oid = D.uid(), day = D.parseISO(o.date);
+        D.put({ type: 'obligation', id: oid, name: d.note || D.get(o.categoryId)?.name || 'مصروف متكرر', amount, freq: d.periodic, day: d.periodic === 'weekly' ? day.getDay() : day.getDate(), accountId: o.accountId, categoryId: o.categoryId, personId: o.personId, paused: false, paid: { [o.date]: o.id } });
+        o.obligationId = oid;
+      }
       D.put(o);
       localStorage.setItem('bitna_lastAcc', d.accountId);
+      const next = e.submitter?.value === 'next';
       closeSheet();
       toast(t.id ? 'اتعدّل ✓' : 'اتسجل ✓');
+      if (next) setTimeout(() => txnSheet({}, { kind: o.kind, date: o.date, accountId: o.accountId, personId: o.personId }), 250);
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
       if (!(await confirmSheet('تمسح الحركة دي؟', 'امسح'))) return;
@@ -73,7 +203,6 @@ export function txnSheet(t = {}, preset = {}) {
     });
   });
 }
-
 // ---------------- account ----------------
 const balLabel = (kind, isNew) => (kind === 'credit' ? (isNew ? 'المستحق (المبلغ الافتتاحي)' : 'المستحق عليك دلوقتي') : isNew ? 'المبلغ الافتتاحي' : 'الرصيد دلوقتي');
 const day = (v) => { const n = parseInt(v, 10); return n >= 1 && n <= 31 ? n : null; };
@@ -85,7 +214,7 @@ export function accountSheet(a = {}) {
   openSheet(`
   <form id="acc" data-k="${a.kind}">
     <h3>${isNew ? 'حساب جديد' : 'تعديل الحساب'}</h3>
-    <div class="field"><label>النوع</label><select name="kind">${Object.entries(D.KINDS).map(([k, v]) => `<option value="${k}" ${k === a.kind ? 'selected' : ''}>${v.icon} ${v.label}</option>`).join('')}</select></div>
+    <div class="field"><label>النوع</label><select name="kind">${Object.entries(D.KINDS).map(([k, v]) => `<option value="${k}" ${k === a.kind ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
     <div class="field"><label>الاسم</label><input name="name" value="${esc(a.name || '')}" placeholder="مثلاً: CIB أو كاش البيت" ${isNew ? 'autofocus' : ''}></div>
     <div class="field"><label class="bal-l">${balLabel(a.kind, isNew)}</label><div class="amount sm"><input name="bal" inputmode="decimal" value="${isNew ? '' : Math.round(shown * 100) / 100}" placeholder="0"><span>${CUR}</span></div></div>
     <label class="check"><input type="checkbox" name="minus" ${cur < 0 || (isNew && a.kind === 'credit') ? 'checked' : ''}> الرصيد بالسالب (فلوس علينا)</label>
@@ -238,7 +367,7 @@ export function payObligation(id, date) {
     <p class="muted">المستحق يوم ${new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' }).format(D.parseISO(date))}</p>
     <div class="amount"><input name="amount" inputmode="decimal" value="${o.amount}"><span>${CUR}</span></div>
     <div class="field"><label>هتدفع من أنهي حساب؟</label>
-      <div class="acclist">${accs.map((a) => `<label class="accopt"><input type="radio" name="accountId" value="${a.id}" ${a.id === def ? 'checked' : ''}><span><i>${D.KINDS[a.kind]?.icon || ''}</i><b>${esc(a.name)}</b><small>${esc(D.personName(a.owner))} · ${a.kind === 'credit' ? 'مستحق ' + money(-D.balance(a), { dec: 0 }) : money(D.balance(a), { dec: 0 })}</small></span></label>`).join('')}</div>
+      <div class="acclist">${accs.map((a) => `<label class="accopt"><input type="radio" name="accountId" value="${a.id}" ${a.id === def ? 'checked' : ''}><span>${accIcon(a)}<b>${esc(a.name)}</b><small>${esc(D.personName(a.owner))} · ${a.kind === 'credit' ? 'مستحق ' + money(-D.balance(a), { dec: 0 }) : money(D.balance(a), { dec: 0 })}</small></span></label>`).join('')}</div>
     </div>
     <div class="field"><label>تاريخ الدفع</label><input type="date" name="date" value="${D.today()}"></div>
     <label class="check"><input type="checkbox" name="remember" checked> افتكر الحساب ده للمرة الجاية</label>

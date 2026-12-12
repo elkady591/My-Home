@@ -120,6 +120,7 @@ function computed() {
   const bal = new Map();
   for (const a of all('account')) bal.set(a.id, +a.opening || 0);
   for (const t of txns()) {
+    if (t.noBalance) continue;
     const amt = +t.amount || 0;
     if (t.kind === 'expense') bal.set(t.accountId, (bal.get(t.accountId) || 0) - amt);
     else if (t.kind === 'income') bal.set(t.accountId, (bal.get(t.accountId) || 0) + amt);
@@ -202,7 +203,7 @@ export function spendInfo(who = 'all') {
   const liquidAccts = accounts().filter((a) => !a.archived && isLiquid(a) && (who === 'all' || (a.owner || 'shared') === who));
   const ids = new Set(liquidAccts.map((a) => a.id));
   const liquid = sum(liquidAccts.map(balance));
-  const spentToday = sum(txns().filter((t) => t.kind === 'expense' && t.date === td && ids.has(t.accountId) && !t.obligationId).map((t) => t.amount));
+  const spentToday = sum(txns().filter((t) => t.kind === 'expense' && t.date === td && ids.has(t.accountId) && !t.obligationId && !t.noBalance).map((t) => t.amount));
   const pending = pendingObligations(c, who);
   const obl = sum(pending.map((p) => p.o.amount));
   const days = Math.max(1, daysBetween(new Date(), c.next));

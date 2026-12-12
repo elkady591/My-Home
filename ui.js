@@ -74,6 +74,40 @@ export function formData(form) {
   return o;
 }
 
+const PATHS = {
+  prev: '<path d="m9 5 7 7-7 7"/>',
+  next: '<path d="m15 5-7 7 7 7"/>',
+  tag: '<path d="M4 4h8l8 8-8 8-8-8V4Z"/><path d="M8.5 8.5h.01"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  shop: '<path d="M4 9 6 4h12l2 5M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M5 12v8h14v-8"/>',
+  repeat: '<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>',
+  note: '<path d="M5 19h4L19 9l-4-4L5 15v4ZM13 7l4 4"/>',
+  home: '<path d="M4 11.5 12 4l8 7.5M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
+  wallet: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18"/><path d="M16 15h2"/>',
+  list: '<path d="M9 7h11M9 12h11M9 17h11"/><path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
+  check: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  back: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  cash: '<rect x="3" y="7" width="18" height="11" rx="2"/><circle cx="12" cy="12.5" r="2.5"/>',
+  bank: '<path d="M3 9 12 4l9 5H3ZM5 10v7M10 10v7M14 10v7M19 10v7M3 20h18"/>',
+  card: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/>',
+  piggy: '<path d="M5 12a7 6 0 0 1 12-3l3-1v4l1 1v3h-2l-2 2v2h-3v-1h-3v1H8v-3a6 6 0 0 1-3-5Z"/><path d="M15 11h.01"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  chart: '<path d="M5 20V11M12 20V5M19 20v-6M3 20h18"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
+  bag: '<path d="M6 8h12l1 12H5L6 8ZM9 8a3 3 0 0 1 6 0"/>',
+  file: '<path d="M6 3h8l4 4v14H6V3ZM14 3v4h4M9 13h6M9 17h6"/>',
+  save: '<path d="M5 4h11l3 3v13H5V4ZM8 4v5h7V4M8 20v-6h8v6"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+};
+export const ico = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n] || ''}</svg>`;
+const KIND_ICON = { cash: 'cash', bank: 'bank', wallet: 'phone', credit: 'card', savings: 'piggy' };
+export const accIcon = (a) => `<span class="ic k-${a.kind}">${ico(KIND_ICON[a.kind] || 'cash')}</span>`;
+
 export function chips(name, options, selected, cls = '') {
   return `<div class="chips ${cls}">${options.map((o) => `<label class="chip ${o.cls || ''}" ${o.attrs || ''}><input type="radio" name="${name}" value="${esc(o.value)}" ${String(o.value) === String(selected) ? 'checked' : ''}><span>${o.label}</span></label>`).join('')}</div>`;
 }

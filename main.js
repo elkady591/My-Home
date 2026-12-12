@@ -4,7 +4,7 @@ import * as D from './store.js';
 import * as V from './views.js';
 import * as A from './admin.js';
 import { txnSheet, taskSheet } from './forms.js';
-import { esc, toast, formData, sheetOpen, closeSheet, chips } from './ui.js';
+import { esc, toast, formData, sheetOpen, closeSheet, chips, ico } from './ui.js';
 
 const app = document.getElementById('app');
 const DEFAULT_REPO = 'my-home-data';
@@ -12,7 +12,7 @@ let backend;
 
 function screen(html) {
   document.body.classList.add('gate');
-  app.innerHTML = `<div class="gatebox"><div class="logo">🏡</div><h1 class="brand" dir="ltr">My Home</h1>${html}</div>`;
+  app.innerHTML = `<div class="gatebox"><img class="logo" src="icon.svg" alt=""><h1 class="brand" dir="ltr">My Home</h1>${html}</div>`;
 }
 
 function makeBackend(mode) {
@@ -175,11 +175,11 @@ async function start(h, key, seed) {
 function renderShell() {
   app.innerHTML = `<div id="syncchip">لسه ماتزامنش</div><main id="view"></main>
   <nav class="nav">
-    <a href="#home" data-r="home"><i>🏠</i><span>الرئيسية</span></a>
-    <a href="#accounts" data-r="accounts"><i>💰</i><span>فلوسنا</span></a>
-    <button class="fab" id="fab" aria-label="إضافة">+</button>
-    <a href="#txns" data-r="txns"><i>📋</i><span>الحركات</span></a>
-    <a href="#tasks" data-r="tasks"><i>✅</i><span>المهام</span></a>
+    <a href="#home" data-r="home"><i>${ico('home')}</i><span>الرئيسية</span></a>
+    <a href="#accounts" data-r="accounts"><i>${ico('wallet')}</i><span>فلوسنا</span></a>
+    <button class="fab" id="fab" aria-label="إضافة">${ico('plus')}</button>
+    <a href="#txns" data-r="txns"><i>${ico('list')}</i><span>الحركات</span></a>
+    <a href="#tasks" data-r="tasks"><i>${ico('check')}</i><span>المهام</span></a>
   </nav>`;
   document.getElementById('fab').onclick = () => (route() === 'tasks' ? taskSheet() : txnSheet());
 }

@@ -1,5 +1,5 @@
 import * as D from './store.js';
-import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, csv, openSheet, closeSheet } from './ui.js';
+import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, csv, openSheet, closeSheet, ico, accIcon } from './ui.js';
 import * as F from './forms.js';
 
 const catOf = (id) => D.get(id);
@@ -9,7 +9,7 @@ const pTag = (id) => `<span class="ptag pc-${esc(id)}">${esc(D.personName(id))}<
 const amt = (n, cls = '') => `<b class="num ${cls}">${money(n)}</b>`;
 
 function top(title, { back = false, actions = '' } = {}) {
-  return `<header class="top">${back ? `<a class="ib" href="${back === true ? '#more' : back}" aria-label="رجوع">→</a>` : ''}<h1>${title}</h1><div class="acts">${actions}</div></header>`;
+  return `<header class="top">${back ? `<a class="ib" href="${back === true ? '#more' : back}" aria-label="رجوع">${ico('back')}</a>` : ''}<h1>${title}</h1><div class="acts">${actions}</div></header>`;
 }
 
 function txnRow(t) {
@@ -32,12 +32,13 @@ function taskRow(t) {
   return `<div class="item task ${t.done ? 'done' : ''}"><button class="cb" data-toggle="${t.id}" aria-label="تم">${t.done ? '✓' : ''}</button><button class="grow tbody" data-task="${t.id}"><span class="t">${esc(t.title)}</span><span class="s meta">${meta}</span></button></div>`;
 }
 
-function bars(rows, total, budgets = {}) {
+function bars(rows, total, budgets = {}, budgetUsed) {
   if (!rows.length) return '<p class="empty">مفيش مصاريف في الفترة دي</p>';
   return rows.map(([id, v]) => {
     const b = budgets[id];
-    const pct = b ? Math.min(100, (v / b) * 100) : total ? (v / total) * 100 : 0;
-    const over = b && v > b;
+    const used = budgetUsed ? budgetUsed.get(id) || 0 : v;
+    const pct = b ? Math.min(100, (used / b) * 100) : total ? (v / total) * 100 : 0;
+    const over = b && used > b;
     return `<div class="bar"><div class="bl"><span>${catLabel(id)}</span><span class="num">${money(v, { dec: 0 })}${b ? ` <small class="muted">/ ${money(b, { dec: 0 })}</small>` : ''}</span></div><div class="track"><i class="${over ? 'over' : b ? 'bud' : ''}" style="width:${pct}%"></i></div></div>`;
   }).join('');
 }
@@ -74,7 +75,7 @@ export function home(root) {
   const usedPct = daily > 0 ? Math.min(100, (si.spentToday / daily) * 100) : 100;
 
   root.innerHTML = `
-  ${top(`${hi} يا ${esc(me?.name || '')}`, { actions: '<a class="ib" href="#more" aria-label="المزيد">☰</a>' })}
+  ${top(`${hi} يا ${esc(me?.name || '')}`, { actions: `<a class="ib" href="#more" aria-label="المزيد">${ico('menu')}</a>` })}
   <p class="muted sub">${fmtFull(new Date())}</p>
   <section class="hero">
     <div class="whotabs">${whoOptions().map((o) => `<button data-who="${o.value}" class="${o.value === who ? 'on' : ''}">${esc(o.label)}</button>`).join('')}</div>
@@ -103,7 +104,7 @@ export function home(root) {
 
   <section class="card"><div class="ch"><h2>الفلوس راحت فين</h2><span class="muted">${fmtDay(c.start)} – ${fmtDay(c.end)}</span></div>
     <div class="total">إجمالي المصاريف <b class="num">${money(cycTotal, { dec: 0 })} ${CUR}</b></div>
-    ${bars(D.byCategory(cyc).slice(0, 6), cycTotal, budgets)}
+    ${bars(D.byCategory(cyc).slice(0, 6), cycTotal, budgets, new Map(D.byCategory(cyc.filter((t) => !t.noBudget))))}
     <a class="btn ghost full" href="#report">التقرير الكامل</a>
   </section>
 
@@ -150,10 +151,10 @@ export function accounts(root) {
   const row = (a) => {
     const b = D.balance(a);
     const who = a.owner === 'shared' || !a.owner ? 'مشترك' : D.personName(a.owner);
-    return `<button class="accrow ${a.archived ? 'arch' : ''}" data-acc="${a.id}"><span class="ic">${D.KINDS[a.kind]?.icon || '💰'}</span><span class="grow"><span class="t">${esc(a.name)}</span><span class="s">${esc(who)}${a.kind === 'credit' && a.limit ? ` · متاح ${money(a.limit + b, { dec: 0 })}` : ''}${a.dueDay ? ` · السداد يوم ${a.dueDay}` : ''}${a.archived ? ' · مقفول' : ''}</span></span><b class="num ${b < 0 ? 'neg' : 'pos'}">${amount(b)}</b></button>`;
+    return `<button class="accrow ${a.archived ? 'arch' : ''}" data-acc="${a.id}">${accIcon(a)}<span class="grow"><span class="t">${esc(a.name)}</span><span class="s">${esc(who)}${a.kind === 'credit' && a.limit ? ` · متاح ${money(a.limit + b, { dec: 0 })}` : ''}${a.dueDay ? ` · السداد يوم ${a.dueDay}` : ''}${a.archived ? ' · مقفول' : ''}</span></span><b class="num ${b < 0 ? 'neg' : 'pos'}">${amount(b)}</b></button>`;
   };
   root.innerHTML = `
-  ${top('فلوسنا', { actions: '<button class="ib" id="tr" aria-label="تحويل">🔁</button><button class="ib pri" id="add" aria-label="حساب جديد">+</button>' })}
+  ${top('فلوسنا', { actions: `<button class="ib" id="tr" aria-label="تحويل">${ico('swap')}</button><button class="ib pri" id="add" aria-label="حساب جديد">${ico('plus')}</button>` })}
   <div class="seg">${tabs.map((x) => `<button data-acc-who="${x.id}" class="${x.id === who ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>
   <section class="card totals">
     <div class="pos"><span>إجمالي الفلوس</span><b class="num">${amount(assets)}</b></div>
@@ -263,7 +264,7 @@ export function txnsView(root) {
   const byDay = new Map();
   for (const t of shown) { if (!byDay.has(t.date)) byDay.set(t.date, []); byDay.get(t.date).push(t); }
   root.innerHTML = `
-  ${top('الحركات', { actions: '<button class="ib" id="xl" aria-label="Excel">⬇︎ Excel</button>' })}
+  ${top('الحركات', { actions: `<button class="ib wide" id="xl" aria-label="Excel">${ico('download')}<b>Excel</b></button>` })}
   ${filterBar(f)}
   <section class="hero slim"><div class="mini">
     <div><span>مصاريف</span><b class="num">${money(exp, { dec: 0 })}</b></div>
@@ -291,7 +292,7 @@ export function tasksView(root) {
   const places = [...new Set(all.map((t) => t.place).filter(Boolean))].sort();
   const cost = D.sum(list.map((t) => t.cost));
   root.innerHTML = `
-  ${top('المهام والمشاوير', { actions: '<button class="ib pri" id="add" aria-label="مهمة جديدة">+</button>' })}
+  ${top('المهام والمشاوير', { actions: `<button class="ib pri" id="add" aria-label="مهمة جديدة">${ico('plus')}</button>` })}
   <div class="filters">
     ${chips('who', [{ value: '', label: 'الكل' }, ...D.people().map((p) => ({ value: p.id, label: esc(p.name) })), { value: 'both', label: 'الاتنين' }], f.who)}
     ${lists.length ? chips('list', [{ value: '', label: 'كل القوايم' }, ...lists.map((l) => ({ value: l, label: '🗂 ' + esc(l) })), { value: '-', label: 'من غير قايمة' }], f.list, 'scroll') : ''}
@@ -312,15 +313,15 @@ export function tasksView(root) {
 // ================= MORE =================
 export function more(root) {
   const tiles = [
-    ['#report', '📊', 'التقارير', 'صرفتوا إيه وفين في أي فترة'],
-    ['#obligations', '📅', 'الالتزامات', 'إيجار، أقساط، جمعيات'],
-    ['#budgets', '🎯', 'البنود والميزانيات', 'حد لكل بند في الشهر'],
-    ['#wish', '🛍️', 'عايز أشتري', 'تساوي كام يوم من مصروفكم؟'],
-    ['#import', '📥', 'تصدير واستيراد CSV', 'ملف Excel، أو هات بياناتك من AndroMoney'],
-    ['#backup', '💾', 'نسخة احتياطية', 'نزّل أو رجّع كل البيانات'],
-    ['#settings', '⚙️', 'الإعدادات', 'الأسماء، يوم القبض، الأمان'],
+    ['#report', 'chart', 'التقارير', 'صرفتوا إيه وفين في أي فترة'],
+    ['#obligations', 'calendar', 'الالتزامات', 'إيجار، أقساط، جمعيات'],
+    ['#budgets', 'target', 'البنود والميزانيات', 'حد لكل بند في الشهر'],
+    ['#wish', 'bag', 'عايز أشتري', 'تساوي كام يوم من مصروفكم؟'],
+    ['#import', 'file', 'تصدير واستيراد CSV', 'ملف Excel، أو هات بياناتك من AndroMoney'],
+    ['#backup', 'save', 'نسخة احتياطية', 'نزّل أو رجّع كل البيانات'],
+    ['#settings', 'gear', 'الإعدادات', 'الأسماء، يوم القبض، الأمان'],
   ];
-  root.innerHTML = `${top('المزيد', { back: '#home' })}<section class="tiles">${tiles.map(([h, i, t, s]) => `<a class="tile" href="${h}"><span class="ic">${i}</span><b>${t}</b><small>${s}</small></a>`).join('')}</section>`;
+  root.innerHTML = `${top('المزيد', { back: '#home' })}<section class="tiles">${tiles.map(([h, i, t, s]) => `<a class="tile" href="${h}"><span class="ic">${ico(i)}</span><b>${t}</b><small>${s}</small></a>`).join('')}</section>`;
 }
 
 // ================= REPORT =================
@@ -348,7 +349,7 @@ export function report(root) {
   const days = from && to ? D.daysBetween(D.parseISO(from), D.parseISO(to < D.today() ? to : D.today())) + 1 : null;
   const delta = prevE != null && prevE > 0 ? Math.round(((E - prevE) / prevE) * 100) : null;
   root.innerHTML = `
-  ${top('التقارير', { back: true, actions: '<button class="ib" id="xl">⬇︎ Excel</button>' })}
+  ${top('التقارير', { back: true, actions: `<button class="ib wide" id="xl">${ico('download')}<b>Excel</b></button>` })}
   ${filterBar(f, { kinds: false })}
   <section class="hero slim">
     <div class="mini">
@@ -376,7 +377,7 @@ export function obligationsView(root) {
   const WD = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   const monthly = D.sum(list.filter((o) => !o.paused).map((o) => (o.freq === 'weekly' ? o.amount * 52 / 12 : o.amount)));
   root.innerHTML = `
-  ${top('الالتزامات', { back: true, actions: '<button class="ib pri" id="add">+</button>' })}
+  ${top('الالتزامات', { back: true, actions: `<button class="ib pri" id="add" aria-label="إضافة">${ico('plus')}</button>` })}
   <section class="hero slim"><div class="mini"><div><span>في الشهر تقريباً</span><b class="num">${money(monthly, { dec: 0 })}</b></div><div><span>لسه في الدورة دي</span><b class="num">${money(D.sum(D.pendingObligations(c).map((p) => p.o.amount)), { dec: 0 })}</b></div></div></section>
   <section class="card">
   ${list.map((o) => {
@@ -395,7 +396,7 @@ export function obligationsView(root) {
 export function budgets(root) {
   const c = D.cycle();
   const exp = D.txns().filter((t) => t.kind === 'expense' && D.inRange(t, D.iso(c.start), D.iso(c.end)));
-  const spent = new Map(D.byCategory(exp));
+  const spent = new Map(D.byCategory(exp.filter((t) => !t.noBudget)));
   const row = (x) => {
     const v = spent.get(x.id) || 0;
     const pct = x.budget ? Math.min(100, (v / x.budget) * 100) : 0;
@@ -403,7 +404,7 @@ export function budgets(root) {
   };
   const tb = D.sum(D.categories('expense').map((x) => x.budget));
   root.innerHTML = `
-  ${top('البنود والميزانيات', { back: true, actions: '<button class="ib pri" id="add">+</button>' })}
+  ${top('البنود والميزانيات', { back: true, actions: `<button class="ib pri" id="add" aria-label="إضافة">${ico('plus')}</button>` })}
   <p class="muted sub">الدورة: ${fmtDay(c.start)} – ${fmtDay(c.end)} · اضغط على أي بند عشان تحطله ميزانية</p>
   ${tb ? `<section class="hero slim"><div class="mini"><div><span>الميزانية</span><b class="num">${money(tb, { dec: 0 })}</b></div><div><span>اتصرف</span><b class="num">${money(D.sum(exp.map((t) => t.amount)), { dec: 0 })}</b></div></div></section>` : ''}
   <section class="card"><div class="ch"><h2>مصاريف</h2></div>${D.categories('expense').map(row).join('')}</section>

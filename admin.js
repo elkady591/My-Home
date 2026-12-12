@@ -1,8 +1,8 @@
 import * as D from './store.js';
-import { esc, money, CUR, toast, download, csv, parseCSV, confirmSheet, formData, fmtDay } from './ui.js';
+import { esc, money, CUR, toast, download, csv, parseCSV, confirmSheet, formData, fmtDay, ico } from './ui.js';
 import { num } from './forms.js';
 
-const top = (t) => `<header class="top"><a class="ib" href="#more" aria-label="رجوع">→</a><h1>${t}</h1><div class="acts"></div></header>`;
+const top = (t) => `<header class="top"><a class="ib" href="#more" aria-label="رجوع">${ico('back')}</a><h1>${t}</h1><div class="acts"></div></header>`;
 
 // ================= AndroMoney import =================
 let imp = null;
@@ -36,7 +36,7 @@ export function parseAndroMoney(text) {
     id: col(/^id$/), uid: col(/^uid$/), amount: col(/^amount$/, /المبلغ/), cat: col(/^category$/, /^التصنيف$|^الفئة$/),
     sub: col(/sub.?category/, /الفرعي/), date: col(/^date$/, /التاريخ/),
     out: col(/^expense/, /transfer out/, /^out$/, /مصروف|من حساب/), in: col(/^income/, /transfer in/, /^in$/, /دخل|إلى حساب/),
-    note: col(/^note/, /remark/, /ملاحظ/), payee: col(/payee|payer/, /المستلم/), project: col(/^project/, /مشروع/), currency: col(/^currency/, /العملة/),
+    note: col(/^note/, /remark/, /ملاحظ/), payee: col(/payee|payer/, /المستلم/), project: col(/^project/, /مشروع/), time: col(/^time$/, /الوقت/), status: col(/^status$/), currency: col(/^currency/, /العملة/),
   };
   if (C.date < 0 || (C.out < 0 && C.in < 0)) throw new Error('شكل الملف مختلف عن المتوقع. ابعت الملف لـ Claude يظبط الاستيراد عليه.');
   const g = (r, i) => (i >= 0 ? (r[i] || '').trim() : '');
@@ -60,10 +60,11 @@ export function parseAndroMoney(text) {
     if (!amount) { skipped++; continue; }
     let kind;
     if (from && to) kind = 'transfer'; else if (from) kind = 'expense'; else if (to) kind = 'income'; else { skipped++; continue; }
-    const catName = kind === 'transfer' ? '' : (cat || 'تانية');
+    const catName = kind === 'transfer' ? '' : (cat ? (sub && sub !== cat ? `${cat} - ${sub}` : cat) : 'تانية');
     if (catName) cats.set(kind + '|' + catName, (cats.get(kind + '|' + catName) || 0) + 1);
-    const note = [sub && sub !== cat ? sub : '', g(r, C.note), g(r, C.project)].filter(Boolean).join(' · ');
-    out.push({ kind, amount, date, from, to, catName, note, place: g(r, C.payee), importId: 'am:' + (g(r, C.uid) || g(r, C.id) || `${date}|${amount}|${from}|${to}|${note}`) });
+    const note = g(r, C.note), project = g(r, C.project), status = g(r, C.status);
+    const hm = g(r, C.time).replace(/\D/g, ''), time = hm.length >= 3 ? hm.padStart(4, '0').replace(/^(\d\d)(\d\d).*/, '$1:$2') : '';
+    out.push({ kind, amount, date, from, to, catName, note, project, time, noBalance: /noBalance/.test(status), noBudget: /noBudget/.test(status), place: g(r, C.payee), importId: 'am:' + (g(r, C.uid) || g(r, C.id) || `${date}|${amount}|${from}|${to}|${note}`) });
   }
   return { txns: out, accts: [...accts.keys()], opening, cats, skipped };
 }
@@ -71,9 +72,9 @@ export function parseAndroMoney(text) {
 export function toAndroMoney() {
   const name = (id) => D.get(id)?.name || '';
   const ymd = (d) => d.replace(/-/g, '');
-  const rows = [['Id', 'Currency', 'Amount', 'Category', 'Sub-category', 'Date', 'Expense(Transfer Out)', 'Income(Transfer In)', 'Note', 'Periodic', 'Project', 'Payee/Payer', 'uid', 'Time']];
+  const rows = [['Id', 'Currency', 'Amount', 'Category', 'Sub-category', 'Date', 'Expense(Transfer Out)', 'Income(Transfer In)', 'Note', 'Periodic', 'Project', 'Payee/Payer', 'uid', 'Time', 'Status']];
   let n = 0;
-  const add = (amount, cat, sub, date, from, to, note, place, uid) => rows.push([++n, 'EGP', amount, cat, sub, ymd(date), from, to, note, '', '', place, uid, '']);
+  const add = (amount, cat, sub, date, from, to, note, place, uid, x = {}) => rows.push([++n, 'EGP', amount, cat, sub, ymd(date), from, to, note, D.get(x.obligationId)?.freq || '', x.project || '', place, uid, (x.time || '').replace(':', ''), [x.noBalance ? 'noBalance' : '', x.noBudget ? 'noBudget' : ''].filter(Boolean).join(' ')]);
   const txns = D.txns().sort((a, b) => a.date.localeCompare(b.date));
   // opening balances, written the way AndroMoney writes them
   const first = txns[0]?.date || D.today();
@@ -82,8 +83,8 @@ export function toAndroMoney() {
     if (o) add(Math.abs(o), 'SYSTEM', 'INIT_AMOUNT', first, o < 0 ? a.name : '', o > 0 ? a.name : '', '', '', 'open:' + a.id);
   }
   for (const t of txns) {
-    const cat = t.kind === 'transfer' ? '' : name(t.categoryId);
-    add(t.amount, cat, '', t.date, t.kind === 'income' ? '' : name(t.accountId), t.kind === 'income' ? name(t.accountId) : t.kind === 'transfer' ? name(t.toAccountId) : '', t.note || '', t.place || '', t.importId?.replace(/^am:/, '') || t.id);
+    const full = t.kind === 'transfer' ? '' : name(t.categoryId), cut = full.indexOf(' - ');
+    add(t.amount, cut < 0 ? full : full.slice(0, cut), cut < 0 ? '' : full.slice(cut + 3), t.date, t.kind === 'income' ? '' : name(t.accountId), t.kind === 'income' ? name(t.accountId) : t.kind === 'transfer' ? name(t.toAccountId) : '', t.note || '', t.place || '', t.importId?.replace(/^am:/, '') || t.id, t);
   }
   return csv(rows);
 }
@@ -170,7 +171,7 @@ function preview(root) {
     for (const t of fresh) {
       const acc = t.kind === 'income' ? t.to : t.from;
       const owner = owners.get(acc);
-      const o = { type: 'txn', kind: t.kind, amount: t.amount, date: t.date, accountId: accMap.get(acc), personId: owner && owner !== 'shared' ? owner : D.S.me, note: t.note, place: t.place, importId: t.importId, createdAt: Date.now() };
+      const o = { type: 'txn', kind: t.kind, amount: t.amount, date: t.date, accountId: accMap.get(acc), personId: owner && owner !== 'shared' ? owner : D.S.me, note: t.note, project: t.project, time: t.time, noBalance: t.noBalance, noBudget: t.noBudget, place: t.place, importId: t.importId, createdAt: Date.now() };
       if (t.kind === 'transfer') o.toAccountId = accMap.get(t.to); else o.categoryId = catMap.get(t.kind + '|' + t.catName) || '';
       newItems.push(o);
     }
