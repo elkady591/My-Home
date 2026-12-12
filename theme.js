@@ -7,7 +7,7 @@ import { word } from './i18n.js';
 export const THEMES = { classic: 'الأصلي', circles: 'دواير', blocks: 'مكعبات', notebook: 'دفتر' };
 const BAR = { classic: '#1f3b57', circles: '#FBF7F0', blocks: '#14141c', notebook: '#FDFCF7' };
 const saved = localStorage.getItem('bitna_theme');
-export const theme = THEMES[saved] ? saved : 'classic';
+export const theme = THEMES[saved] ? saved : 'blocks';
 const plain = theme === 'classic';
 
 document.documentElement.dataset.theme = theme;
@@ -58,7 +58,7 @@ const svg = (n) => `<svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path 
 const WORDS = [
   [/car ?wash|غسيل/, 'drop'], [/gasoline|petrol|fuel|بنزين|⛽/, 'fuel'], [/water|مياه|ماية|💧/, 'drop'], [/electric|كهربا|💡/, 'bolt'], [/\bgas\b|غاز|🔥/, 'flame'], [/internet|wifi|نت\b|🌐/, 'wifi'],
   [/maint|repair|garage|spare|accessor|service|صيانة|🛠|🔧|⚙|🅿|parking/, 'wrench'], [/cafe|coffee|كافيه|قهوة|مطاعم|☕/, 'cup'], [/food|restaurant|مطعم|🍔|🍽/, 'fork'], [/grocer|بقالة|أكل|🛒/, 'basket'],
-  [/school|educat|nursery|station|تعليم|مدرس|حضانة|🎓|🏫|🧸|✏|📚/, 'cap'], [/medicine|drug|دوا|💊/, 'pill'], [/medical|doctor|hospital|checkup|صحة|دكتور|🏥|🩺|🔬/, 'health'],
+  [/school|educat|nursery|station|تعليم|مدرس|حضانة|🎓|🏫|🧸|✏|📚/, 'cap'], [/medicine|drug|دوا|💊/, 'pill'], [/medical|doctor|hospital|checkup|علاج|صحة|دكتور|🏥|🩺|🔬/, 'health'],
   [/uniform|cloth|لبس|هدوم|👕|👔|👗/, 'shirt'], [/\bbus\b|باص|transport|مواصلات|uber|taxi|rail|train|🚌|🚕|🚖|🚆|🚀/, 'bus'], [/air|flight|طيران|سفر|✈/, 'plane'],
   [/car|opel|chevrolet|عربية|🚗|🚙|🚘|licen/, 'car'], [/iptv|\btv\b|entertain|ترفيه|خروج|🎬|📺/, 'tv'], [/phone|mobile|membership|\bapp|موبايل|تليفون|فواتير|📱|☎|📲|🧾/, 'phone'],
   [/haircut|حلاق|✂/, 'scissors'], [/install|قسط|أقساط|جمعي|📅/, 'calendar'], [/gift|eid|birthday|هدي|عيد|🎁|🎂|🧧/, 'gift'], [/gold|دهب|ذهب|🪙|💍|🧱/, 'coin'],
