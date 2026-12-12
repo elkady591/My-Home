@@ -3,6 +3,7 @@ import * as C from './crypto.js';
 import * as D from './store.js';
 import * as V from './views.js';
 import * as A from './admin.js';
+import * as L from './lock.js';
 import { txnSheet, taskSheet } from './forms.js';
 import { esc, toast, formData, sheetOpen, closeSheet, chips, ico } from './ui.js';
 
@@ -23,6 +24,8 @@ function makeBackend(mode) {
 }
 
 async function boot() {
+  L.watchAway(forgotPin);
+  if (L.hasPin() && (savedConnection() || localStorage.getItem('bitna_signed'))) await L.showLock(forgotPin);
   if (savedConnection()) backend = makeBackend('github');
   else if (localStorage.getItem('bitna_signed')) backend = makeBackend('local');
   else return welcomeScreen();
@@ -196,6 +199,7 @@ function render(scrollTop) {
   const y = window.scrollY;
   const views = {
     home: V.home, accounts: V.accounts, txns: V.txnsView, tasks: V.tasksView, more: V.more, report: V.report,
+    calendar: V.calendarView,
     obligations: V.obligationsView, budgets: V.budgets, wish: V.wish, import: A.importView, backup: A.backupView,
     settings: (root) => A.settingsView(root, { onLock: lock, onSignOut: signOut }),
   };
@@ -211,6 +215,13 @@ function render(scrollTop) {
   }
 }
 
+// Forgotten PIN: leave the device completely; the data comes back with the token and passphrase.
+async function forgotPin() {
+  L.clearPin();
+  backend ||= makeBackend(savedConnection() ? 'github' : 'local');
+  await signOut();
+}
+
 async function lock() {
   await C.forgetKey(D.S.household.id);
   location.hash = '';
@@ -218,6 +229,7 @@ async function lock() {
 }
 async function signOut() {
   if (D.S.household) await C.forgetKey(D.S.household.id);
+  L.clearPin();
   await backend.signOut();
   localStorage.removeItem('bitna_me');
   location.hash = '';

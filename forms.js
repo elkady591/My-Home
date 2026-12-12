@@ -189,11 +189,14 @@ export function txnSheet(t = {}, preset = {}) {
         D.put({ type: 'obligation', id: oid, name: d.note || D.get(o.categoryId)?.name || 'مصروف متكرر', amount, freq: d.periodic, day: d.periodic === 'weekly' ? day.getDay() : day.getDate(), accountId: o.accountId, categoryId: o.categoryId, personId: o.personId, paused: false, paid: { [o.date]: o.id } });
         o.obligationId = oid;
       }
+      const level = D.monthBudget()?.level || 0;
       D.put(o);
+      const mb = D.monthBudget();
       localStorage.setItem('bitna_lastAcc', d.accountId);
       const next = e.submitter?.value === 'next';
       closeSheet();
-      toast(t.id ? 'اتعدّل ✓' : 'اتسجل ✓');
+      if (mb && mb.level > level) toast(mb.level === 2 ? 'اتسجل، وعدّيتوا ميزانية الشهر ⚠️' : 'اتسجل، وقربتوا من ميزانية الشهر ⚠️', 4000);
+      else toast(t.id ? 'اتعدّل ✓' : 'اتسجل ✓');
       if (next) setTimeout(() => txnSheet({}, { kind: o.kind, date: o.date, accountId: o.accountId, personId: o.personId }), 250);
     };
     s.querySelector('#del')?.addEventListener('click', async () => {

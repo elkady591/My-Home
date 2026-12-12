@@ -1,4 +1,5 @@
 import * as D from './store.js';
+import * as L from './lock.js';
 import { esc, money, CUR, toast, download, csv, parseCSV, confirmSheet, formData, fmtDay, ico } from './ui.js';
 import { num } from './forms.js';
 
@@ -234,6 +235,13 @@ export function settingsView(root, { onLock, onSignOut }) {
   <section class="card">
     <h2>الأمان</h2>
     <p class="muted">كل بياناتكم متشفّرة على الموبايل قبل ما تترفع. من غير كلمة السر محدش يقدر يقراها، ولا حتى إحنا.</p>
+    <h3>قفل برقم سري (للموبايل ده بس)</h3>
+    <form id="pinf" autocomplete="off">
+      <div class="grid2"><div class="field"><label>${L.hasPin() ? 'رقم جديد' : 'رقم سري'}</label><input name="p1" type="password" inputmode="numeric" maxlength="8" placeholder="4 لـ 8 أرقام"></div>
+      <div class="field"><label>اكتبه تاني</label><input name="p2" type="password" inputmode="numeric" maxlength="8"></div></div>
+      <button class="btn pri full">${L.hasPin() ? 'غيّر الرقم' : 'شغّل القفل'}</button>
+    </form>
+    ${L.hasPin() ? `<button class="btn full" id="bio" hidden>${L.hasBio() ? 'الغي الفتح بالبصمة' : 'افتح بالبصمة كمان'}</button><button class="btn full" id="nopin">الغي الرقم السري</button>` : ''}
     <button class="btn full" id="lock">اقفل التطبيق على الجهاز ده</button>
     <button class="btn danger full" id="out">خروج</button>
   </section>`;
@@ -245,5 +253,28 @@ export function settingsView(root, { onLock, onSignOut }) {
   };
   root.querySelector('#sync')?.addEventListener('click', async () => { await D.S.backend.sync(); toast(document.body.dataset.sync === 'ok' ? 'اتزامن ✓' : 'ماتزامنش، اتأكد من النت'); });
   root.querySelector('#lock').onclick = onLock;
+  const again = () => settingsView(root, { onLock, onSignOut });
+  root.querySelector('#pinf').onsubmit = async (e) => {
+    e.preventDefault();
+    const d = formData(e.target);
+    if (!/^\d{4,8}$/.test(d.p1)) { toast('الرقم لازم يبقى من 4 لـ 8 أرقام'); return; }
+    if (d.p1 !== d.p2) { toast('الرقمين مش زي بعض'); return; }
+    await L.setPin(d.p1);
+    toast('القفل اشتغل ✓');
+    again();
+  };
+  root.querySelector('#nopin')?.addEventListener('click', async () => {
+    if (!(await confirmSheet('تلغي الرقم السري؟', 'الغيه'))) return;
+    L.clearPin();
+    again();
+  });
+  const bio = root.querySelector('#bio');
+  if (bio) {
+    L.bioAvailable().then((ok) => (bio.hidden = !ok && !L.hasBio()));
+    bio.onclick = async () => {
+      try { if (L.hasBio()) L.disableBio(); else await L.enableBio(); again(); }
+      catch { toast('البصمة ماتفعّلتش'); }
+    };
+  }
   root.querySelector('#out').onclick = onSignOut;
 }

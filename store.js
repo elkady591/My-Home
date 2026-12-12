@@ -211,6 +211,16 @@ export function spendInfo(who = 'all') {
   return { who, liquid, obl, days, daily0, spentToday, left: daily0 - spentToday, cycle: c, pending, hasAccounts: liquidAccts.length > 0 };
 }
 
+// The limit for all expenses together, over the current payday-to-payday cycle.
+export function monthBudget() {
+  const limit = +settings().budget || 0;
+  if (!limit) return null;
+  const c = cycle();
+  const used = sum(txns().filter((t) => t.kind === 'expense' && !t.noBudget && inRange(t, iso(c.start), iso(c.end))).map((t) => t.amount));
+  const pct = (used / limit) * 100;
+  return { limit, used, left: limit - used, pct, level: pct > 100 ? 2 : pct >= 80 ? 1 : 0 };
+}
+
 export function inRange(t, from, to) { return (!from || t.date >= from) && (!to || t.date <= to); }
 
 export function byCategory(list) {
