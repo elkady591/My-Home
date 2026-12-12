@@ -275,9 +275,13 @@ export function pendingObligations(c = cycle(), who = 'all') {
 export function spendInfo(who = 'all') {
   const c = cycle(new Date(), who === 'all' || who === 'shared' ? undefined : who);
   const td = today();
-  const liquidAccts = accounts().filter((a) => !a.archived && isLiquid(a) && (who === 'all' || (a.owner || 'shared') === who));
-  const ids = new Set(liquidAccts.map((a) => a.id));
-  const liquid = sum(liquidAccts.map(balance));
+  const mine = accounts().filter((a) => !a.archived && !a.excluded && (who === 'all' || (a.owner || 'shared') === who));
+  const liquidAccts = mine.filter(isLiquid);
+  // what is owed on credit cards (any counted account in the red) comes off the money you can spend,
+  // so it matches the net balance shown on the accounts page
+  const debtAccts = mine.filter((a) => !isLiquid(a) && balance(a) < 0);
+  const ids = new Set([...liquidAccts, ...debtAccts].map((a) => a.id));
+  const liquid = sum([...liquidAccts, ...debtAccts].map(balance));
   const spentToday = sum(txns().filter((t) => t.kind === 'expense' && t.date === td && ids.has(t.accountId) && !t.obligationId && !t.noBalance).map((t) => t.amount));
   // a bill paid from an account that is left out of the total is left out here too
   const pending = pendingObligations(c, who).filter((p) => !get(p.o.accountId)?.excluded);
