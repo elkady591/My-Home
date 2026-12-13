@@ -103,6 +103,7 @@ const PATHS = {
   bag: '<path d="M6 8h12l1 12H5L6 8ZM9 8a3 3 0 0 1 6 0"/>',
   file: '<path d="M6 3h8l4 4v14H6V3ZM14 3v4h4M9 13h6M9 17h6"/>',
   save: '<path d="M5 4h11l3 3v13H5V4ZM8 4v5h7V4M8 20v-6h8v6"/>',
+  sort: '<path d="M8 4v16M8 4 4.5 7.5M8 4l3.500 3.500M16 20V4M16 20l-3.500-3.500M16 20l3.500-3.500"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
 };
 export const ico = (n) => `<svg class="i i-${n}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n] || ''}</svg>`;

@@ -217,7 +217,7 @@ export function accounts(root) {
     return `<button class="accrow ${a.archived ? 'arch' : ''}" data-acc="${a.id}">${accIcon(a)}<span class="grow"><span class="t">${esc(a.name)}</span><span class="s">${esc(who)}${a.kind === 'credit' && a.limit ? ` · متاح ${money(a.limit + b, { dec: 0 })}` : ''}${a.dueDay ? ` · السداد يوم ${a.dueDay}` : ''}${a.archived ? ' · مقفول' : ''}</span></span><b class="num ${b < 0 ? 'neg' : 'pos'}">${amount(b)}</b></button>`;
   };
   root.innerHTML = `
-  ${top('فلوسنا', { actions: `<button class="ib" id="tr" aria-label="تحويل">${ico('swap')}</button><button class="ib pri" id="add" aria-label="حساب جديد">${ico('plus')}</button>` })}
+  ${top('فلوسنا', { actions: `<button class="ib" id="srt" aria-label="ترتيب الحسابات">${ico('sort')}</button><button class="ib" id="tr" aria-label="تحويل">${ico('swap')}</button><button class="ib pri" id="add" aria-label="حساب جديد">${ico('plus')}</button>` })}
   <div class="seg">${tabs.map((x) => `<button data-acc-who="${x.id}" class="${x.id === who ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>
   <section class="card totals">
     <div class="pos"><span>إجمالي الفلوس</span><b class="num">${amount(assets)}</b></div>
@@ -232,6 +232,7 @@ export function accounts(root) {
   root.querySelector('#add').onclick = () => F.accountSheet(who === 'all' ? {} : { owner: who });
   root.querySelectorAll('[data-acc-who]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_accwho', b.dataset.accWho); accounts(root); }));
   root.querySelector('#tr').onclick = () => F.txnSheet({}, { kind: 'transfer' });
+  root.querySelector('#srt').onclick = reorderAccounts;
   root.querySelector('#arch')?.addEventListener('click', () => { sessionStorage.setItem('bitna_arch', showArch ? '0' : '1'); accounts(root); });
   root.querySelectorAll('[data-acc]').forEach((b) => onPress(b, () => accountDetail(D.get(b.dataset.acc)), () => F.accountSheet(D.get(b.dataset.acc))));
 }
@@ -591,4 +592,39 @@ export function wish(root) {
   };
   root.querySelector('#price').addEventListener('input', calc);
   calc();
+}
+
+
+// Drag the handles to put the accounts in the order you like; OK keeps it.
+function reorderAccounts() {
+  const accs = D.accounts().filter((a) => !a.archived);
+  openSheet(`<div class="ch"><h3>ترتيب الحسابات</h3><button class="btn sm" id="az">أ ← ي</button></div>
+    <p class="muted small">امسك ☰ واسحب الحساب لمكانه</p>
+    <div class="list sortlist">${accs.map((a) => `<div class="sortrow" data-id="${a.id}">${accIcon(a)}<span class="grow t">${esc(a.name)}</span><span class="handle" aria-label="اسحب">☰</span></div>`).join('')}</div>
+    <div class="row gap"><button class="btn grow" id="no">إلغاء</button><button class="btn pri grow" id="ok">تمام</button></div>`, (s) => {
+    const list = s.querySelector('.sortlist');
+    s.querySelector('#az').onclick = () => [...list.children].sort((x, y) => x.querySelector('.t').textContent.localeCompare(y.querySelector('.t').textContent, 'ar')).forEach((r) => list.appendChild(r));
+    let drag = null;
+    list.addEventListener('pointerdown', (e) => {
+      const h = e.target.closest('.handle'); if (!h) return;
+      drag = h.closest('.sortrow'); drag.classList.add('dragging'); h.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    list.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      for (const r of list.children) {
+        if (r === drag) continue;
+        const b = r.getBoundingClientRect();
+        if (e.clientY > b.top && e.clientY < b.bottom) { list.insertBefore(drag, e.clientY < b.top + b.height / 2 ? r : r.nextSibling); break; }
+      }
+    });
+    const end = () => { drag?.classList.remove('dragging'); drag = null; };
+    list.addEventListener('pointerup', end); list.addEventListener('pointercancel', end);
+    s.querySelector('#no').onclick = closeSheet;
+    s.querySelector('#ok').onclick = async () => {
+      const ids = [...list.children].map((r) => r.dataset.id);
+      closeSheet();
+      await D.putMany(ids.map((id, i) => ({ ...D.get(id), order: i + 1 })));
+      toast('اتحفظ الترتيب ✅');
+    };
+  });
 }
