@@ -366,3 +366,38 @@ export function settingsView(root, { onLock, onSignOut }) {
   }
   root.querySelector('#out').onclick = onSignOut;
 }
+
+// Names that came in from an export as "???" can't be recovered, so list them and let the user retype them once.
+export function fixNamesView(root) {
+  const bad = (x) => typeof x === 'string' && x.includes('?');
+  const cats = D.all('category').filter((c) => !c.deleted && bad(c.name));
+  const used = (id) => D.txns().filter((t) => t.categoryId === id).length;
+  const groups = new Map();
+  for (const t of D.txns()) {
+    for (const f of ['note', 'place']) {
+      if (!bad(t[f])) continue;
+      const k = f + '|' + t[f];
+      const g = groups.get(k) || { f, text: t[f], ids: [], sample: t };
+      g.ids.push(t.id);
+      groups.set(k, g);
+    }
+  }
+  const list = [...groups.values()].sort((a, b) => b.ids.length - a.ids.length).slice(0, 150);
+  const sample = (t) => `${fmtDay(t.date)} · ${money(t.amount, { dec: 0 })} ${CUR}${D.get(t.categoryId) ? ' · ' + esc(D.catName(D.get(t.categoryId))) : ''}`;
+  const row = (kind, key, label, text, hint) => `<div class="fixrow"><div class="muted small">${label}<br><span dir="auto">${hint}</span></div><div class="row gap"><input dir="auto" data-fix="${kind}" data-key="${esc(key)}" value="${esc(text)}"><button class="btn sm" data-save="1">احفظ</button></div></div>`;
+  root.innerHTML = `${top('تصليح الأسماء')}
+  <p class="muted sub">الأسماء اللي فيها علامة <b>؟</b> الحروف العربي فيها ضاعت في ملف التصدير. اكتب الاسم الصح وهيتصلّح في كل الحركات مرة واحدة. ${cats.length + list.length ? '' : '<br><b>مفيش أسماء مكسورة 🎉</b>'}</p>
+  ${cats.length ? `<section class="card"><h2>البنود</h2>${cats.map((c) => row('cat', c.id, `${used(c.id)} حركة`, c.name, '')).join('')}</section>` : ''}
+  ${list.length ? `<section class="card"><h2>الملاحظات والأماكن</h2>${list.map((g) => row(g.f, g.f + '|' + g.text, `${g.ids.length} حركة · ${g.f === 'note' ? 'ملاحظة' : 'مكان'}`, g.text, sample(g.sample))).join('')}</section>` : ''}`;
+  root.querySelectorAll('[data-save]').forEach((b) => (b.onclick = async () => {
+    const inp = b.parentElement.querySelector('input');
+    const val = inp.value.trim();
+    if (!val || val === inp.defaultValue) return toast('اكتب الاسم الصح الأول');
+    if (inp.dataset.fix === 'cat') await D.put({ ...D.get(inp.dataset.key), name: val });
+    else {
+      const g = groups.get(inp.dataset.key);
+      await D.putMany(g.ids.map((id) => ({ ...D.get(id), [g.f]: val })));
+    }
+    toast('اتصلّح ✅');
+  }));
+}

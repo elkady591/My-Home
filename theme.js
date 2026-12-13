@@ -68,12 +68,15 @@ const P = {
   swap: 'M4 8h13l-3-3M20 16H7l3 3',
   star: 'M12 3l2.600 5.700 6.200.700-4.600 4.200 1.300 6.100L12 16.600l-5.500 3.100 1.300-6.100-4.600-4.200 6.200-.700z',
   tag: 'M4 4h8l8 8-8 8-8-8zM8.500 8.500h.01',
+  swim: 'M3 17c2 1.500 4 1.500 6 0s4-1.500 6 0 4 1.500 6 0M3 21c2 1.500 4 1.500 6 0s4-1.500 6 0 4 1.500 6 0M8 13l4-4 3 2M15 6.500a1.500 1.500 0 1 0 0-.01',
+  play: 'M4 20V10h6v10zM10 20v-6h6v6zM14 10V4h6v6zM4 20h16',
   plus: 'M12 5v14M5 12h14',
 };
 const svg = (n) => `<svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 
 // the words in a category's name decide its icon; its emoji is the next hint
 const WORDS = [
+  [/swim|pool|مسبح|سباحة|🏊/, 'swim'], [/kids? area|playground|play ?area|ملاهي|ألعاب|🎠|🎮/, 'play'],
   [/car ?wash|غسيل/, 'drop'], [/gasoline|petrol|fuel|بنزين|⛽/, 'fuel'], [/water|مياه|ماية|💧/, 'drop'], [/electric|كهربا|💡/, 'bolt'], [/\bgas\b|غاز|🔥/, 'flame'], [/internet|wifi|نت\b|🌐/, 'wifi'],
   [/maint|repair|garage|spare|accessor|service|صيانة|🛠|🔧|⚙|🅿|parking/, 'wrench'], [/cafe|coffee|كافيه|قهوة|مطاعم|☕/, 'cup'], [/food|restaurant|مطعم|🍔|🍽/, 'fork'], [/grocer|بقالة|أكل|🛒/, 'basket'],
   [/school|educat|nursery|station|تعليم|مدرس|حضانة|🎓|🏫|🧸|✏|📚/, 'cap'], [/medicine|drug|دوا|💊/, 'pill'], [/medical|doctor|hospital|checkup|علاج|صحة|دكتور|🏥|🩺|🔬/, 'health'],
@@ -88,6 +91,9 @@ const glyphName = (c) => {
   const [main, sub] = D.splitCat(c.name);
   return pick((sub || main).toLowerCase()) || pick(c.icon || '') || pick(main.toLowerCase()) || 'tag';
 };
+
+// a transaction's own note can name its icon better than its category does ("Clothes" under a kids category)
+export const glyphFor = (c, note) => (plain ? glyph(c) : svg(pick((note || '').toLowerCase()) || glyphName(c)));
 
 // a category keeps the colour of its main category
 export function tone(c) {

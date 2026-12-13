@@ -1,9 +1,9 @@
 import * as D from './store.js';
-import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, csv, openSheet, closeSheet, ico, accIcon } from './ui.js';
+import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, csv, openSheet, closeSheet, chooseSheet, ico, accIcon } from './ui.js';
 import * as F from './forms.js';
 import { VERSION } from './version.js';
 import { locale, word } from './i18n.js';
-import { glyph, tone, mark, badge, homeBlock, reportBlock } from './theme.js';
+import { glyph, glyphFor, tone, mark, badge, homeBlock, reportBlock } from './theme.js';
 
 const catOf = (id) => D.get(id);
 const catLabel = (id) => { const c = catOf(id); return c ? `${glyph(c)} ${esc(D.catName(c))}` : `${mark('📦', 'box')} من غير تصنيف`; };
@@ -15,18 +15,19 @@ function top(title, { back = false, actions = '' } = {}) {
   return `<header class="top">${back ? `<a class="ib" href="${back === true ? '#more' : back}" aria-label="رجوع">${ico('back')}</a>` : ''}<h1>${title}</h1><div class="acts">${actions}</div></header>`;
 }
 
-function txnRow(t) {
+function txnRow(t, short = false) {
   let icon, hue = '', title, sub, cls;
   if (t.kind === 'transfer') {
     icon = mark('🔁', 'swap'); title = `تحويل: ${accName(t.accountId)} ← ${accName(t.toAccountId)}`; cls = 'tr';
   } else {
     const c = catOf(t.categoryId);
-    icon = c?.icon ? glyph(c) : mark(t.kind === 'income' ? '➕' : '📦', t.kind === 'income' ? 'plus' : 'box');
+    icon = c?.icon ? glyphFor(c, t.note) : mark(t.kind === 'income' ? '➕' : '📦', t.kind === 'income' ? 'plus' : 'box');
     hue = c ? tone(c) : '';
-    title = esc(t.note || D.catName(c) || (t.kind === 'income' ? 'دخل' : 'مصروف'));
+    const cn = short && c ? (D.splitCat(D.catName(c))[1] || D.catName(c)) : D.catName(c);
+    title = esc(t.note || cn || (t.kind === 'income' ? 'دخل' : 'مصروف'));
     cls = t.kind === 'income' ? 'in' : 'out';
   }
-  sub = [t.kind !== 'transfer' && t.note && catOf(t.categoryId) ? esc(D.catName(catOf(t.categoryId))) : '', t.kind !== 'transfer' ? accName(t.accountId) : '', t.place ? '📍' + esc(t.place) : ''].filter(Boolean).join(' · ');
+  sub = [t.kind !== 'transfer' && t.note && catOf(t.categoryId) ? esc(short ? (D.splitCat(D.catName(catOf(t.categoryId)))[1] || D.catName(catOf(t.categoryId))) : D.catName(catOf(t.categoryId))) : '', t.kind !== 'transfer' ? accName(t.accountId) : '', t.place ? '📍' + esc(t.place) : ''].filter(Boolean).join(' · ');
   return `<button class="item" data-txn="${t.id}"><span class="ic ${hue}">${icon}</span><span class="grow"><span class="t">${title}</span><span class="s">${sub} ${pTag(t.personId)}</span></span><span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span></button>`;
 }
 
@@ -68,18 +69,35 @@ function onPress(el, tap, hold) {
   el.onclick = () => { if (held) { held = false; return; } tap(); };
 }
 
-// a tapped category block opens what was spent in it
+// a tapped category block: ask for the full list or the totals per sub-category
 function bindTiles(root) {
-  root.querySelectorAll('.blk[data-ids]').forEach((b) => (b.onclick = (e) => {
+  root.querySelectorAll('.blk[data-ids]').forEach((b) => (b.onclick = async (e) => {
     e.preventDefault();
     const list = b.dataset.ids.split(',').map((id) => D.get(id)).filter((t) => t && !t.deleted).sort((x, y) => y.date.localeCompare(x.date) || (y.createdAt || 0) - (x.createdAt || 0));
-    const total = D.sum(list.map((t) => t.amount));
-    openSheet(`<div class="ch"><h3>${esc(b.dataset.label)}</h3></div>
-      <div class="total">الإجمالي <b class="num">${money(total, { dec: 0 })} ${CUR}</b> · ${list.length} حركة</div>
-      <div class="list">${list.map(txnRow).join('') || '<p class="empty">—</p>'}</div>`, (s) => {
-      s.querySelectorAll('[data-txn]').forEach((x) => (x.onclick = () => F.txnSheet(D.get(x.dataset.txn))));
-    });
+    const label = b.dataset.label;
+    const how = await chooseSheet(label, 'عايز تشوف المصاريف إزاي؟', [{ label: '🧾 بالتفصيل (كل حركة)', value: 'detail', cls: 'pri' }, { label: '📊 مجمّعة (حسب البند الفرعي)', value: 'group' }]);
+    if (how === 'detail') showSpendDetail(label, list, true);
+    else if (how === 'group') showSpendGroups(label, list);
   }));
+}
+const spendTotal = (list) => `<div class="total">الإجمالي <b class="num">${money(D.sum(list.map((t) => t.amount)), { dec: 0 })} ${CUR}</b> · ${list.length} حركة</div>`;
+function showSpendDetail(label, list, short, back) {
+  openSheet(`<div class="ch"><h3>${esc(label)}</h3>${back ? '<button class="btn sm" id="bk">رجوع</button>' : ''}</div>${spendTotal(list)}
+    <div class="list">${list.map((t) => txnRow(t, short)).join('') || '<p class="empty">—</p>'}</div>`, (s) => {
+    s.querySelectorAll('[data-txn]').forEach((x) => (x.onclick = () => F.txnSheet(D.get(x.dataset.txn))));
+    if (back) s.querySelector('#bk').onclick = back;
+  });
+}
+function showSpendGroups(label, list) {
+  const m = new Map();
+  for (const t of list) { const k = t.categoryId || ''; (m.get(k) || m.set(k, []).get(k)).push(t); }
+  const total = D.sum(list.map((t) => t.amount));
+  const groups = [...m.entries()].map(([k, l]) => ({ k, l, v: D.sum(l.map((t) => t.amount)), c: catOf(k) })).sort((a, b) => b.v - a.v);
+  const nameOf = (g) => (g.c ? D.splitCat(D.catName(g.c))[1] || D.catName(g.c) : 'من غير تصنيف');
+  openSheet(`<div class="ch"><h3>${esc(label)}</h3></div>${spendTotal(list)}
+    <div class="list">${groups.map((g, i) => `<button class="item" data-g="${i}"><span class="ic ${g.c ? tone(g.c) : ''}">${g.c ? glyph(g.c) : mark('📦', 'box')}</span><span class="grow"><span class="t">${esc(nameOf(g))}</span><span class="s">${g.l.length} حركة · ${total ? Math.round((g.v / total) * 100) : 0}%</span></span><span class="num out">−${money(g.v, { dec: 0 })}</span></button>`).join('')}</div>`, (s) => {
+    s.querySelectorAll('[data-g]').forEach((x) => (x.onclick = () => { const g = groups[+x.dataset.g]; showSpendDetail(nameOf(g), g.l, true, () => showSpendGroups(label, list)); }));
+  });
 }
 
 function bindLists(root) {
@@ -421,6 +439,7 @@ export function more(root) {
     ['#budgets', 'target', 'البنود والميزانيات', 'حد لكل بند في الشهر'],
     ['#wish', 'bag', 'عايز أشتري', 'تساوي كام يوم من مصروفكم؟'],
     ['#import', 'file', 'تصدير واستيراد CSV', 'ملف Excel، أو هات بياناتك من AndroMoney'],
+    ['#fixnames', 'gear', 'تصليح الأسماء', 'الأسماء اللي فيها علامات ؟'],
     ['#backup', 'save', 'نسخة احتياطية', 'نزّل أو رجّع كل البيانات'],
     ['#settings', 'gear', 'الإعدادات', 'الأسماء، يوم القبض، الأمان'],
   ];
