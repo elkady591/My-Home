@@ -4,11 +4,13 @@ import * as D from './store.js';
 import { esc, money } from './ui.js';
 import { word } from './i18n.js';
 
-export const THEMES = { classic: 'الأصلي', circles: 'دواير', blocks: 'مكعبات', notebook: 'دفتر' };
-const BAR = { classic: '#1f3b57', circles: '#FBF7F0', blocks: '#f3f2f8', notebook: '#FDFCF7' };
+export const THEMES = { teal: 'زمردي', classic: 'الأصلي', circles: 'دواير', blocks: 'مكعبات', notebook: 'دفتر' };
+const BAR = { teal: '#eef3f1', classic: '#1f3b57', circles: '#FBF7F0', blocks: '#f3f2f8', notebook: '#FDFCF7' };
 export const MODES = { light: 'فاتح', dark: 'غامق', auto: 'زي التليفون' };
+// the emerald look is the default; devices that picked another one before it existed move to it once
+if (!localStorage.getItem('bitna_theme_v2')) { localStorage.setItem('bitna_theme', 'teal'); localStorage.setItem('bitna_theme_v2', '1'); }
 const saved = localStorage.getItem('bitna_theme');
-export const theme = THEMES[saved] ? saved : 'blocks';
+export const theme = THEMES[saved] ? saved : 'teal';
 const plain = theme === 'classic';
 
 document.documentElement.dataset.theme = theme;
@@ -131,7 +133,7 @@ export function homeBlock(cycleExpenses) {
     if (!often.length) return '';
     return `<h2 class="sect">سجّل بدوسة</h2><div class="quick">${often.map((c) => { const [main, sub] = D.splitCat(c.name); return `<button type="button" data-quick="${c.id}"><span class="ic ${tone(c)}">${glyph(c)}</span><small>${esc(word(sub || main, c.ar))}</small></button>`; }).join('')}</div>`;
   }
-  if (theme === 'blocks') {
+  if (theme === 'blocks' || theme === 'teal') {
     const rows = top(byMain(cycleExpenses), 5);
     return rows.length ? tiles(rows) : '';
   }
@@ -143,7 +145,7 @@ export function reportBlock(expenses) {
   const rows = byMain(expenses);
   const total = D.sum(rows.map((r) => r.v));
   if (!total) return '';
-  if (theme === 'blocks') return tiles(top(rows, 5));
+  if (theme === 'blocks' || theme === 'teal') return tiles(top(rows, 5));
   if (theme !== 'circles') return '';
   const COLORS = ['#4A37A8', '#0F5C4A', '#E2643C', '#F2A93B', '#2D7FD3', '#B9B2A4'];
   const slices = top(rows, 6);

@@ -383,6 +383,19 @@ svg.g { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 [data-theme=blocks] .keypad button { background: #fff; color: #15151d; } [data-theme=blocks] .keypad .op { background: var(--acc); color: #15151d; } [data-theme=blocks] .keypad .ac { background: #d9523c; color: #fff; } [data-theme=blocks] .keypad .del { background: #6b7280; color: #fff; } [data-theme=blocks] .keypad .ok { background: #7FE7C4; color: #15151d; }
 [data-theme=blocks] .btn.pri, [data-theme=blocks] .btn.sm, [data-theme=blocks] .seg button.on { background: var(--pri); color: #fff; }
 [data-theme=blocks] .own.pc-p1, [data-theme=blocks] .own.pc-p2 { border-top-width: 4px; }
+/* teal: deep emerald hero, amber accent, soft mint background */
+:root[data-theme=teal] { --bg: #eef3f1; --card: #fff; --ink: #10201d; --muted: #5d6f6a; --line: #dde7e3; --pri: #0b5d4f; --pri2: #0f7a68; --acc: #f2a93b; --ok: #1f7a55; --bad: #e2643c; --r: 18px; --shadow: 0 1px 2px rgba(16,32,29,.05), 0 4px 14px rgba(16,32,29,.05); }
+[data-theme=teal] .hero { background: radial-gradient(120% 140% at 100% 0%, #12806b, #06382f); box-shadow: 0 10px 26px rgba(6,56,47,.28); border-radius: 22px; }
+[data-theme=teal] .track.light { background: rgba(255,255,255,.18); } [data-theme=teal] .track.light i { background: var(--acc); }
+[data-theme=teal] .hero .big.neg { color: #ffb38a; }
+[data-theme=teal] .c0, [data-theme=teal] .c1 { background: #cfe6df; color: #10201d; } [data-theme=teal] .c2 { background: #bfe8d3; color: #10201d; } [data-theme=teal] .c3 { background: #ffd9b8; color: #10201d; }
+[data-theme=teal] .c4 { background: #ffe9a8; color: #10201d; } [data-theme=teal] .c5 { background: #f7c9d2; color: #10201d; } [data-theme=teal] .c6 { background: #c4dff0; color: #10201d; }
+[data-theme=teal] .subrow span[class^=c] { background: none; color: var(--ink); } [data-theme=teal] .subrow input:checked + span { background: var(--pri); color: #fff; }
+[data-theme=teal] .mains i { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; }
+[data-theme=teal] .btn.pri, [data-theme=teal] .btn.sm, [data-theme=teal] .seg button.on { background: var(--pri); color: #fff; }
+[data-theme=teal] .fab { background: var(--pri); color: #fff; }
+[data-theme=teal] .keypad .ok { background: var(--pri); color: #fff; } [data-theme=teal] .keypad button { background: #fff; color: var(--ink); } [data-theme=teal] .keypad .op { background: var(--acc); color: #10201d; }
+[data-theme=teal] .nav a.on { color: var(--pri); }
 /* notebook */
 :root[data-theme=notebook] { --bg: #FDFCF7; --card: #FDFCF7; --ink: #17170f; --muted: #6d6b5e; --line: #c9c6b8; --pri: #17170f; --pri2: #17170f; --acc: #17170f; --ok: #1f6b3f; --bad: #b32d14; --r: 0px; --soft: #e8e5d8; --shadow: none; }
 [data-theme=notebook] .card { padding: 10px 2px; border-bottom: 2.5px solid var(--ink); }
@@ -413,6 +426,7 @@ svg.g { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 :root[data-mode=dark] { --bg: #14141c; --card: #1f1f2b; --ink: #f4f4f8; --muted: #a3a3b5; --line: #30303f; --pri2: #9db8ff; --ok: #5fd6a6; --bad: #ff9a76; --shadow: none; color-scheme: dark; }
 :root[data-mode=dark][data-theme=classic] { --pri: #35618e; }
 :root[data-mode=dark][data-theme=circles] { --pri: #157a63; --pri2: #6fd6bb; }
+:root[data-mode=dark][data-theme=teal] { --pri: #0f7a68; --pri2: #6fd6bb; --acc: #f2a93b; }
 :root[data-mode=dark][data-theme=blocks] { --pri: #6a55e0; --pri2: #b3a3ff; --acc: #FFE07A; }
 :root[data-mode=dark][data-theme=notebook] { --pri: #f1efe4; --pri2: #f1efe4; --ink: #f1efe4; --bg: #16160f; --card: #16160f; --line: #4a483c; --acc: #f1efe4; --soft: #34332a; }
 [data-mode=dark] .nav { background: var(--card); border-color: var(--line); }
