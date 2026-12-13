@@ -146,3 +146,20 @@ export function parseCSV(text) {
   if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
   return rows.filter((r) => r.some((c) => c.trim() !== ''));
 }
+
+// A short tick and buzz for calculator keys, so a press never feels silent.
+// (Phones that can't vibrate, like iPhones, still get the sound.)
+let actx;
+export function keyFeedback(k) {
+  const strong = k === 'OK' || k === 'AC';
+  try { navigator.vibrate?.(strong ? 28 : 14); } catch {}
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.type = 'sine';
+    o.frequency.value = k === 'OK' ? 880 : k === 'AC' || k === 'DEL' ? 420 : /[÷×+\-]/.test(k) ? 620 : 520;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.08);
+  } catch {}
+}

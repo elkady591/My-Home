@@ -1,7 +1,7 @@
 import { word } from './i18n.js';
 import { glyph, tone, mark } from './theme.js';
 import * as D from './store.js';
-import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, chooseSheet, formData, chips, accIcon, ico } from './ui.js';
+import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, chooseSheet, formData, chips, accIcon, ico, keyFeedback } from './ui.js';
 
 export function num(v) {
   const s = String(v ?? '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.').replace(/[,،\s]/g, '');
@@ -120,6 +120,7 @@ export function txnSheet(t = {}, preset = {}) {
     pad.onclick = (e) => {
       const k = e.target.dataset?.k;
       if (!k) return;
+      keyFeedback(k);
       if (k === 'AC') expr = '';
       else if (k === 'DEL') expr = expr.slice(0, -1);
       else if (k === 'OK') { const v = calc(expr); expr = isFinite(v) ? String(v) : ''; pad.hidden = true; }
