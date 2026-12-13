@@ -1,6 +1,7 @@
 import * as D from './store.js';
 import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, csv, openSheet, closeSheet, ico, accIcon } from './ui.js';
 import * as F from './forms.js';
+import { VERSION } from './version.js';
 import { locale, word } from './i18n.js';
 import { glyph, tone, mark, badge, homeBlock, reportBlock } from './theme.js';
 
@@ -423,7 +424,7 @@ export function more(root) {
     ['#backup', 'save', 'نسخة احتياطية', 'نزّل أو رجّع كل البيانات'],
     ['#settings', 'gear', 'الإعدادات', 'الأسماء، يوم القبض، الأمان'],
   ];
-  root.innerHTML = `${top('المزيد', { back: '#home' })}<section class="tiles">${tiles.map(([h, i, t, s]) => `<a class="tile" href="${h}"><span class="ic">${ico(i)}</span><b>${t}</b><small>${s}</small></a>`).join('')}</section>`;
+  root.innerHTML = `${top('المزيد', { back: '#home' })}<section class="tiles">${tiles.map(([h, i, t, s]) => `<a class="tile" href="${h}"><span class="ic">${ico(i)}</span><b>${t}</b><small>${s}</small></a>`).join('')}</section><p class="appver" dir="ltr">My Home · v${VERSION}</p>`;
 }
 
 // ================= REPORT =================

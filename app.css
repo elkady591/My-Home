@@ -458,3 +458,6 @@ svg.g { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 .accrow { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 .check:has(input:disabled) { opacity: .45; }
+
+/* app version */
+.appver { text-align: center; color: var(--muted); font-size: 12px; font-weight: 700; margin: 18px 0 4px; opacity: .8; }

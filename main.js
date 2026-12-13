@@ -6,6 +6,7 @@ import * as A from './admin.js';
 import * as L from './lock.js';
 import { startTranslation } from './i18n.js';
 import './theme.js';
+import { VERSION } from './version.js';
 import { txnSheet, taskSheet } from './forms.js';
 import { esc, toast, formData, sheetOpen, closeSheet, chips, ico } from './ui.js';
 
@@ -15,7 +16,7 @@ let backend;
 
 function screen(html) {
   document.body.classList.add('gate');
-  app.innerHTML = `<div class="gatebox"><img class="logo" src="icon.svg" alt=""><h1 class="brand" dir="ltr">My Home</h1>${html}</div>`;
+  app.innerHTML = `<div class="gatebox"><img class="logo" src="icon.svg" alt=""><h1 class="brand" dir="ltr">My Home</h1>${html}<p class="appver" dir="ltr">v${VERSION}</p></div>`;
 }
 
 function makeBackend(mode) {
