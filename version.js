@@ -1,6 +1,7 @@
 // Bump on every release (patch for fixes, minor for new features) and add a line to the log below.
-export const VERSION = '2.0.0';
+export const VERSION = '2.1.0';
 export const CHANGELOG = [
+  ['2.1.0', '7 أشكال أيقونات جديدة وكريتف (OpenMoji, Fluent 3D, Noto Classic...)'],
   ['2.0.0', 'Icon Packs: 10 أشكال لأيقونات البنود (المزيد ← Icon Packs)'],
   ['1.9.1', 'الرصيد فوق إجمالي الفلوس واللي علينا في صفحة فلوسنا'],
   ['1.9.0', 'جراف تطوّر كل بند (أو مكان/شخص/حساب) عبر آخر 12 شهر'],
