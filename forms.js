@@ -135,6 +135,7 @@ export function txnSheet(t = {}, preset = {}) {
     <div class="daterow"><button type="button" data-step="-1" aria-label="اليوم اللي قبله">${ico('prev')}</button><input type="date" name="date" value="${t.date}"><input type="time" name="time" value="${t.time || ''}"><button type="button" data-step="1" aria-label="اليوم اللي بعده">${ico('next')}</button></div>
     ${row('tag', 'التصنيف', `<button type="button" class="pick" id="pickcat">اختار</button>`, 'only-cat')}
     <div class="catpick only-cat" hidden>
+      <div class="cphead"><button type="button" id="cpback" aria-label="رجوع">${ico('next')}</button><div><b>التصنيف</b><small>اضغط مطوّل على أي بند للتعديل أو المسح</small></div></div>
       <div id="cats">${catPicker(t.kind === 'income' ? 'income' : 'expense', t.categoryId)}</div>
       <button type="button" class="addcat" id="addcat">+ تصنيف جديد</button>
       <div class="newcat" hidden><input id="newmain" list="dl-mains" placeholder="الرئيسي (مثلاً: شخصي)"><input id="newsub" placeholder="الفرعي (اختياري)"><button type="button" class="btn sm" id="savecat">ضيف</button></div>
@@ -185,7 +186,9 @@ export function txnSheet(t = {}, preset = {}) {
     const showCat = () => { const c = chosenCat(); s.querySelector('#pickcat').innerHTML = c ? `${glyph(c)} ${esc(D.catName(c))}` : 'اختار'; };
     const fillMains = () => { s.querySelector('#dl-mains').innerHTML = [...new Set(D.categories(kindNow()).map((c) => D.splitCat(c.name)[0]))].map((m) => `<option value="${esc(m)}">`).join(''); };
     showCat(); fillMains();
-    s.querySelector('#pickcat').onclick = () => { pick.hidden = !pick.hidden; pad.hidden = true; if (!pick.hidden) requestAnimationFrame(() => scrollToChosen(s)); };
+    s.querySelector('#cpback').onclick = () => { pick.hidden = true; };
+    s.querySelector('.frow.only-cat').onclick = () => s.querySelector('#pickcat').click();
+    s.querySelector('#pickcat').onclick = (e) => { e.stopPropagation(); pick.hidden = !pick.hidden; pad.hidden = true; if (!pick.hidden) requestAnimationFrame(() => scrollToChosen(s)); };
     s.querySelector('#cats').addEventListener('change', () => { showCat(); pick.hidden = true; });
     s.querySelector('#cats').addEventListener('click', (e) => {
       const b = e.target.closest('[data-pane]');
@@ -520,6 +523,7 @@ export async function unpayObligation(id, date) {
 }
 
 // ---------------- category ----------------
+const EMOJI = ['🛒','🍔','🍕','🍗','🥩','🥦','🍎','🍞','☕','🍵','🥤','🍰','🍽️','🧃','💧','🔥','⚡','💡','🌐','📶','📱','📺','📞','🏠','🏡','🛋️','🧹','🧺','🔧','🛠️','🪑','🛏️','🚗','🚕','🚌','🚇','⛽','🅿️','🛣️','🚲','✈️','🧳','🏖️','🏨','🎓','📚','✏️','🏫','🎒','🧸','👶','👦','👧','👨','👩','👕','👖','👗','👟','👜','💄','💇','🧴','🪥','💊','💉','🏥','🩺','🦷','👓','🐶','🐱','🎁','🎉','🎂','🎮','🎬','🎵','🎧','🏋️','⚽','🏊','🎨','📷','💰','💵','💳','🏦','🪙','💎','💍','📈','📉','🧾','📅','📦','📮','🔑','🛡️','⚖️','🕌','🤲','❤️','⭐','🚬','🧼','🔌','🖥️','💼','📝','🔔','🧩','🌱','🌳','🐑','🍼','🧓','🤝','💸','🏷️'];
 export function categorySheet(c = {}, onDone) {
   c = { kind: 'expense', icon: '📦', ...c };
   const [main0, sub0] = D.splitCat(c.name || '');
@@ -531,6 +535,7 @@ export function categorySheet(c = {}, onDone) {
       <div class="field"><label>رمز</label><input name="icon" value="${esc(c.icon)}" maxlength="4" style="text-align:center;font-size:22px"></div>
       <div class="field"><label>التصنيف الرئيسي</label><input name="main" list="ct-mains" value="${esc(main0)}" ${c.id ? '' : 'autofocus'}></div>
     </div>
+    <div class="emopick">${EMOJI.map((e) => `<button type="button" data-e="${e}">${e}</button>`).join('')}</div>
     <div class="field"><label>الفرعي (سيبه فاضي لو ده رئيسي)</label><input name="sub" value="${esc(sub0)}"></div>
     
     <datalist id="ct-mains">${mains.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
@@ -539,6 +544,7 @@ export function categorySheet(c = {}, onDone) {
     <div class="row gap"><button class="btn pri grow">حفظ</button>${c.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
   </form>`, (s) => {
     const f = s.querySelector('#ct');
+    s.querySelector('.emopick').onclick = (e) => { const b = e.target.closest('[data-e]'); if (!b) return; f.icon.value = b.dataset.e; s.querySelectorAll('.emopick .on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f);
