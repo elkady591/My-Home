@@ -123,7 +123,6 @@ export function txnSheet(t = {}, preset = {}) {
   if (!accs.find((a) => a.id === t.accountId)) t.accountId = (accs.find((a) => a.owner === D.S.me) || accs[0]).id;
   if (!t.toAccountId) t.toAccountId = (accs.find((a) => a.id !== t.accountId) || {}).id;
   const KL = { expense: 'مصروف', income: 'دخل', transfer: 'تحويل' };
-  const projects = [...new Set(D.txns().map((x) => x.project).filter(Boolean))];
   const row = (icon, label, control, cls = '') => `<div class="frow ${cls}"><span class="fic">${ico(icon)}</span><span class="fl">${label}</span><div class="fv">${control}</div></div>`;
 
   openSheet(`
@@ -144,7 +143,6 @@ export function txnSheet(t = {}, preset = {}) {
     ${row('wallet', `<span class="lbl-from">${t.kind === 'income' ? 'في حساب' : 'من حساب'}</span>`, `<select name="accountId">${accOptions(accs, t.accountId)}</select>`)}
     ${row('swap', 'لحساب', `<select name="toAccountId">${accOptions(accs, t.toAccountId)}</select>`, 'only-transfer')}
     ${row('user', 'مين', personChips('personId', t.personId))}
-    ${row('file', 'المشروع', `<input name="project" list="dl-projects" value="${esc(t.project || '')}" placeholder="—">`)}
     ${row('shop', 'المكان', `<input name="place" list="dl-places" value="${esc(t.place || '')}" placeholder="—">`)}
     ${t.id ? '' : row('repeat', 'التكرار', `<select name="periodic"><option value="">مرة واحدة</option><option value="weekly">كل أسبوع</option><option value="monthly">كل شهر</option></select>`, 'only-expense')}
     ${row('note', 'ملاحظة', `<input name="note" value="${esc(t.note || '')}" placeholder="—">`)}
@@ -153,7 +151,6 @@ export function txnSheet(t = {}, preset = {}) {
       <label class="check only-expense"><input type="checkbox" name="inBudget" ${t.noBudget ? '' : 'checked'}> يتحسب في الميزانية</label>
     </div>
     <datalist id="dl-places">${D.knownPlaces().map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
-    <datalist id="dl-projects">${projects.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
     <div class="savebar">${t.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : '<button type="submit" class="btn" value="next">حفظ وإضافة كمان</button>'}<button type="submit" class="btn pri grow" value="save">${t.id ? 'حفظ التعديل' : 'حفظ'}</button></div>
   </form>`, (s) => {
     const f = s.querySelector('#tx');
@@ -203,7 +200,7 @@ export function txnSheet(t = {}, preset = {}) {
     // long press on a main or sub category => Modify / Delete (like AndroMoney)
     const reopen = () => {
       const d = formData(f), v = calc(expr);
-      const keep = { ...t, kind: f.dataset.kind, date: d.date, time: d.time, accountId: d.accountId, toAccountId: d.toAccountId, personId: d.personId, project: d.project, place: d.place, note: d.note, categoryId: d.categoryId || '', noBalance: !d.inBalance, noBudget: !d.inBudget };
+      const keep = { ...t, kind: f.dataset.kind, date: d.date, time: d.time, accountId: d.accountId, toAccountId: d.toAccountId, personId: d.personId, place: d.place, note: d.note, categoryId: d.categoryId || '', noBalance: !d.inBalance, noBudget: !d.inBudget };
       if (isFinite(v) && v > 0) keep.amount = v; else delete keep.amount;
       txnSheet(keep, {});
     };
@@ -273,7 +270,7 @@ export function txnSheet(t = {}, preset = {}) {
       if (d.kind === 'transfer' && d.accountId === d.toAccountId) { toast('اختار حسابين مختلفين'); return; }
       const o = {
         type: 'txn', id: t.id || D.uid(), kind: d.kind, amount, accountId: d.accountId, personId: d.personId || D.S.me,
-        date: d.date || D.today(), time: d.time || '', place: d.place, note: d.note, project: d.project,
+        date: d.date || D.today(), time: d.time || '', place: d.place, note: d.note, project: t.project || '',
         noBalance: !d.inBalance, noBudget: d.kind === 'expense' && !d.inBudget,
       };
       if (d.kind === 'transfer') o.toAccountId = d.toAccountId; else o.categoryId = d.categoryId || '';

@@ -334,12 +334,11 @@ export function filterTxns(f) {
 
 function filterBar(f, { kinds = true } = {}) {
   const opt = (v, l, sel) => `<option value="${esc(v)}" ${String(v) === String(sel) ? 'selected' : ''}>${l}</option>`;
-  const projects = [...new Set(D.txns().map((t) => t.project).filter(Boolean))].sort();
   return `<div class="filters">
     <input name="q" type="search" placeholder="ابحث بكلمة أو مبلغ أو مكان..." value="${esc(f.q)}">
     <select name="period">${Object.entries(PERIODS).map(([k, v]) => opt(k, v, f.period)).join('')}</select>
     ${f.period === 'custom' ? `<div class="grid2"><input type="date" name="from" value="${f.from}"><input type="date" name="to" value="${f.to}"></div>` : ''}
-    <details class="moref" ${['kind', 'person', 'account', 'category', 'place', 'project'].some((k) => (kinds || k !== 'kind') && f[k]) ? 'open' : ''}><summary>فلاتر أكتر${(() => { const n = ['kind', 'person', 'account', 'category', 'place', 'project'].filter((k) => (kinds || k !== 'kind') && f[k]).length; return n ? ` (${n})` : ''; })()}</summary>
+    <details class="moref" ${['kind', 'person', 'account', 'category', 'place'].some((k) => (kinds || k !== 'kind') && f[k]) ? 'open' : ''}><summary>فلاتر أكتر${(() => { const n = ['kind', 'person', 'account', 'category', 'place'].filter((k) => (kinds || k !== 'kind') && f[k]).length; return n ? ` (${n})` : ''; })()}</summary>
     <div class="grid2">
       ${kinds ? `<select name="kind">${opt('', 'كل الأنواع', f.kind)}${opt('expense', 'مصاريف', f.kind)}${opt('income', 'دخل', f.kind)}${opt('transfer', 'تحويلات', f.kind)}</select>` : ''}
       <select name="person">${opt('', 'الكل (مين)', f.person)}${D.people().map((p) => opt(p.id, esc(p.name), f.person)).join('')}${opt('both', 'الاتنين', f.person)}</select>
@@ -351,7 +350,6 @@ function filterBar(f, { kinds = true } = {}) {
       <select name="subcat" ${subs.length ? '' : 'disabled'}>${opt('', subs.length ? 'كل الفرعي 🧩' : 'من غير فرعي', f.subcat)}${subs.map((m) => opt(m, esc(m), f.subcat)).join('')}</select>`;
       })()}
       <select name="place">${opt('', 'كل الأماكن', f.place)}${D.knownPlaces().map((p) => opt(p, esc(p), f.place)).join('')}</select>
-      <select name="project">${opt('', 'كل المشاريع', f.project)}${projects.map((p) => opt(p, esc(p), f.project)).join('')}</select>
     </div></details>
   </div>`;
 }
