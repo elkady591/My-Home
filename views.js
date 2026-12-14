@@ -492,7 +492,7 @@ export function more(root) {
     ['#backup', 'save', 'نسخة احتياطية', 'نزّل أو رجّع كل البيانات'],
     ['#settings', 'gear', 'الإعدادات', 'الأسماء، يوم القبض، الأمان'],
   ];
-  root.innerHTML = `${top('المزيد', { back: '#home' })}<section class="tiles">${tiles.map(([h, i, t, s]) => `<a class="tile" href="${h}"><span class="ic">${ico(i)}</span><b>${t}</b><small>${s}</small></a>`).join('')}</section><p class="appver" dir="ltr">My Home · v${VERSION}</p>`;
+  root.innerHTML = `${top('المزيد', { back: '#home' })}<section class="tiles">${tiles.filter(([h]) => !D.isLimited() || !['#import', '#backup', '#fixnames'].includes(h)).map(([h, i, t, s]) => `<a class="tile" href="${h}"><span class="ic">${ico(i)}</span><b>${t}</b><small>${s}</small></a>`).join('')}</section><p class="appver" dir="ltr">My Home · v${VERSION}</p>`;
 }
 
 // ================= REPORT =================
@@ -732,6 +732,7 @@ export function wish(root) {
 
 // Drag the handles to put the accounts in the order you like; OK keeps it.
 function reorderAccounts() {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
   const accs = D.accounts().filter((a) => !a.archived);
   openSheet(`<div class="ch"><h3>ترتيب الحسابات</h3><button class="btn sm" id="az">أ ← ي</button></div>
     <p class="muted small">امسك ☰ واسحب الحساب لمكانه</p>

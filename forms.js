@@ -116,7 +116,8 @@ const WEEK = ['الأحد', 'الإتنين', 'التلات', 'الأربع', '�
 export function txnSheet(t = {}, preset = {}) {
   const now = new Date();
   t = { kind: 'expense', date: D.today(), time: t.id ? '' : now.toTimeString().slice(0, 5), personId: D.S.me, accountId: localStorage.getItem('bitna_lastAcc'), ...preset, ...t };
-  const accs = D.accounts().filter((a) => !a.archived || a.id === t.accountId || a.id === t.toAccountId);
+  if (t.id && !D.canEditTxn(t)) { toast('للقراءة بس 👀 الحركة دي على حساب مش بتاعك'); return; }
+  const accs = D.accounts().filter((a) => (!a.archived || a.id === t.accountId || a.id === t.toAccountId) && D.canEditAccount(a));
   // an old movement keeps its account even after that account was deleted
   for (const id of [t.id && t.accountId, t.id && t.toAccountId]) { const a = id && D.get(id); if (a?.deleted) accs.push(a); }
   if (!accs.length) { toast('ضيف حساب الأول (كاش أو بنك)'); location.hash = '#accounts'; return; }
@@ -238,6 +239,7 @@ export function txnSheet(t = {}, preset = {}) {
     const saveCat = () => {
       const main = s.querySelector('#newmain').value.trim(), sub = s.querySelector('#newsub').value.trim();
       if (!main) { toast('اكتب اسم التصنيف'); return; }
+      if (D.isLimited()) { toast('للقراءة بس 👀 البنود بيعدّلها صاحب البرنامج'); return; }
       const name = sub ? main + D.CAT_SEP + sub : main, kind = kindNow();
       const same = D.categories(kind).find((c) => c.name.trim() === name);
       const id = same?.id || D.uid();
@@ -303,6 +305,7 @@ export function txnSheet(t = {}, preset = {}) {
 const balLabel = (kind, isNew) => (kind === 'credit' ? (isNew ? 'المستحق (المبلغ الافتتاحي)' : 'المستحق عليك دلوقتي') : isNew ? 'المبلغ الافتتاحي' : 'الرصيد دلوقتي');
 const day = (v) => { const n = parseInt(v, 10); return n >= 1 && n <= 31 ? n : null; };
 export function accountSheet(a = {}) {
+  if (a.id && !D.canEditAccount(a)) { toast('للقراءة بس 👀 الحساب ده مش بتاعك'); return; }
   const isNew = !a.id;
   a = { kind: 'cash', owner: D.S.me, ...a };
   const cur = isNew ? 0 : D.balance(a);
@@ -357,7 +360,7 @@ export function accountSheet(a = {}) {
       if (d.minus) target = -Math.abs(target);
       const opening = (+a.opening || 0) + (target - cur);
       D.put({
-        type: 'account', id: a.id, name: d.name, kind: d.kind, owner: d.owner, opening,
+        type: 'account', id: a.id, name: d.name, kind: d.kind, owner: D.isLimited() ? D.S.me : d.owner, opening,
         limit: d.kind === 'credit' ? num(d.limit) || null : null, inSpend: d.inSpend, excluded: !d.included, billDay: day(d.billDay), dueDay: day(d.dueDay), notes: (d.notes || '').trim(), archived: !!d.archived, order: a.order ?? Date.now(),
       });
       closeSheet(); toast('اتحفظ ✓');
@@ -389,6 +392,7 @@ function removeTxn(t) {
 }
 // ---------------- task ----------------
 export function taskSheet(t = {}, preset = {}) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
   t = { assignee: D.S.me, ...preset, ...t };
   openSheet(`
   <form id="tk">
@@ -425,6 +429,7 @@ export function taskSheet(t = {}, preset = {}) {
 }
 
 export function toggleTask(id) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
   const t = D.get(id);
   if (!t) return;
   D.put({ ...t, done: !t.done, doneAt: t.done ? null : Date.now(), doneBy: D.S.me });
@@ -433,6 +438,7 @@ export function toggleTask(id) {
 // ---------------- obligation ----------------
 const WD = ['الأحد', 'الإتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 export function obligationSheet(o = {}) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
   o = { freq: 'monthly', day: 1, personId: 'both', ...o };
   const accs = D.accounts().filter((a) => !a.archived || a.id === o.accountId);
   openSheet(`
@@ -467,6 +473,7 @@ export function obligationSheet(o = {}) {
 }
 
 export function payObligation(id, date) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
   const o = D.get(id);
   if (!o) return;
   const accs = D.accounts().filter((a) => !a.archived || a.id === o.accountId);
@@ -508,6 +515,7 @@ export function payObligation(id, date) {
   });
 }
 export async function unpayObligation(id, date) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
   const o = D.get(id);
   if (!o) return;
   const ids = [...new Set([...(o.part?.[date] || []), o.paid?.[date]].filter((x) => x && D.get(x)))];
@@ -524,6 +532,7 @@ export async function unpayObligation(id, date) {
 // ---------------- category ----------------
 const EMOJI = ['🛒','🍔','🍕','🍗','🥩','🥦','🍎','🍞','☕','🍵','🥤','🍰','🍽️','🧃','💧','🔥','⚡','💡','🌐','📶','📱','📺','📞','🏠','🏡','🛋️','🧹','🧺','🔧','🛠️','🪑','🛏️','🚗','🚕','🚌','🚇','⛽','🅿️','🛣️','🚲','✈️','🧳','🏖️','🏨','🎓','📚','✏️','🏫','🎒','🧸','👶','👦','👧','👨','👩','👕','👖','👗','👟','👜','💄','💇','🧴','🪥','💊','💉','🏥','🩺','🦷','👓','🐶','🐱','🎁','🎉','🎂','🎮','🎬','🎵','🎧','🏋️','⚽','🏊','🎨','📷','💰','💵','💳','🏦','🪙','💎','💍','📈','📉','🧾','📅','📦','📮','🔑','🛡️','⚖️','🕌','🤲','❤️','⭐','🚬','🧼','🔌','🖥️','💼','📝','🔔','🧩','🌱','🌳','🐑','🍼','🧓','🤝','💸','🏷️'];
 export function categorySheet(c = {}, onDone) {
+  if (D.isLimited()) { toast('للقراءة بس 👀 البنود بيعدّلها صاحب البرنامج'); onDone?.(); return; }
   c = { kind: 'expense', icon: '📦', ...c };
   const [main0, sub0] = D.splitCat(c.name || '');
   const mains = [...new Set(D.categories(c.kind).map((x) => D.splitCat(x.name)[0]))];

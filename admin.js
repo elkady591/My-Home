@@ -343,14 +343,15 @@ export function settingsView(root, { onLock, onSignOut }) {
   root.innerHTML = `${top('الإعدادات')}
   <section class="card"><h2>الشكل</h2><div class="seg">${Object.entries(THEMES).map(([k, v]) => `<button type="button" data-theme-pick="${k}" class="${theme === k ? 'on' : ''}">${v}</button>`).join('')}</div><label class="muted small">الإضاءة</label><div class="seg">${Object.entries(MODES).map(([k, v]) => `<button type="button" data-mode-pick="${k}" class="${mode === k ? 'on' : ''}">${v}</button>`).join('')}</div><p class="muted small">تغيير الشكل بيتحفظ على الموبايل ده بس.</p></section>
   <section class="card"><h2>اللغة · Language</h2><div class="seg"><button type="button" data-lang="ar" class="${lang === 'ar' ? 'on' : ''}">العربية</button><button type="button" data-lang="en" class="${lang === 'en' ? 'on' : ''}">English</button></div></section>
-  <form class="card" id="st">
-    <h2>إحنا</h2>
+  <form class="card" id="st"><fieldset ${D.isLimited() ? 'disabled' : ''} style="border:0;padding:0;margin:0;min-width:0">
+    <h2>إحنا${D.isLimited() ? ' 👀 (للقراءة بس)' : ''}</h2>
     ${s.people.map((p, i) => `<div class="field"><label>${i === 0 ? 'الاسم الأول' : 'الاسم التاني'}</label><input name="n${i}" value="${esc(p.name)}"></div>`).join('')}
+    ${s.people.length > 1 ? `<div class="field"><label>متفرج (بيتحكم في حساباته بس)</label>${s.people.map((p, i) => `<label class="check"><input type="checkbox" name="lim${i}" ${p.limited ? 'checked' : ''} ${p.id === D.S.me ? 'disabled' : ''}> ${esc(p.name)} 👀</label>`).join('')}<p class="muted small">اللي يتعلّم متفرج يقدر يضيف ويعدّل حركات حساباته هو بس (الحسابات اللي صاحبها هو)، والباقي قراءة بس. ده قفل في البرنامج مش حماية تقنية.</p></div>` : ''}
     <div class="field"><label>يوم القبض في الشهر</label><input name="payday" type="number" min="1" max="31" value="${s.payday || 1}"></div>
     <p class="muted small">لو حد فيكم بيقبض أو بياخد مصروف البيت في يوم مختلف، اكتبه هنا (المصروف اليومي بتاعه هيتحسب لحد اليوم ده):</p>
     <div class="grid2">${s.people.map((p, i) => `<div class="field"><label>يوم ${esc(p.name)}</label><input name="pd${i}" type="number" min="1" max="31" placeholder="زي فوق" value="${p.payday || ''}"></div>`).join('')}</div>
     <button class="btn pri full">حفظ</button>
-  </form>
+  </fieldset></form>
   ${online ? `<section class="card"><h2>المزامنة</h2><p class="muted">البيانات في ريبو Private على GitHub، متشفّرة: <b dir="ltr">${esc(D.S.household.id)}</b></p><button class="btn full" id="sync">زامن دلوقتي</button></section>` : `<section class="card"><h2>وضع التجربة</h2><p class="muted">البيانات دلوقتي على الجهاز ده بس. عشان تبقى بينكم انتم الاتنين، اعمل خروج واتصل بـ GitHub.</p></section>`}
   <section class="card">
     <h2>الأمان</h2>
@@ -368,7 +369,7 @@ export function settingsView(root, { onLock, onSignOut }) {
   root.querySelector('#st').onsubmit = (e) => {
     e.preventDefault();
     const d = formData(e.target);
-    D.put({ ...s, type: 'settings', id: 'settings', people: s.people.map((p, i) => ({ ...p, name: d['n' + i] || p.name, payday: +d['pd' + i] ? Math.min(31, Math.max(1, +d['pd' + i])) : null })), payday: Math.min(31, Math.max(1, +d.payday || 1)) });
+    D.put({ ...s, type: 'settings', id: 'settings', people: s.people.map((p, i) => ({ ...p, limited: !!d['lim' + i], name: d['n' + i] || p.name, payday: +d['pd' + i] ? Math.min(31, Math.max(1, +d['pd' + i])) : null })), payday: Math.min(31, Math.max(1, +d.payday || 1)) });
     toast('اتحفظ ✓');
   };
   root.querySelector('#sync')?.addEventListener('click', async () => { await D.S.backend.sync(); toast(document.body.dataset.sync === 'ok' ? 'اتزامن ✓' : 'ماتزامنش، اتأكد من النت'); });

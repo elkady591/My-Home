@@ -108,6 +108,11 @@ export function settings() {
   return get('settings') || { type: 'settings', people: [{ id: 'p1', name: 'أنا' }, { id: 'p2', name: 'شريكي' }], payday: 1 };
 }
 export const people = () => settings().people;
+// A "viewer" partner (limited): free to change their own accounts and the movements on them, everything else is read-only.
+// This is a lock on the app, not security: anyone holding the sync key can still write the data directly.
+export const isLimited = () => !!people().find((p) => p.id === S.me)?.limited;
+export const canEditAccount = (a) => !isLimited() || (a?.owner === S.me);
+export const canEditTxn = (t) => !isLimited() || [t.accountId, t.toAccountId].filter(Boolean).every((id) => get(id)?.owner === S.me);
 export function personName(id) {
   if (id === 'both' || id === 'shared') return 'الاتنين';
   return people().find((p) => p.id === id)?.name || '—';
