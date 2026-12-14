@@ -535,7 +535,7 @@ export function categorySheet(c = {}, onDone) {
       <div class="field"><label>رمز</label><input name="icon" value="${esc(c.icon)}" maxlength="4" style="text-align:center;font-size:22px"></div>
       <div class="field"><label>التصنيف الرئيسي</label><input name="main" list="ct-mains" value="${esc(main0)}" ${c.id ? '' : 'autofocus'}></div>
     </div>
-    <div class="emopick">${EMOJI.map((e) => `<button type="button" data-e="${e}">${e}</button>`).join('')}</div>
+    <div class="emobox"><div class="emotabs"></div><input class="emosearch" type="search" placeholder="🔎 دوّر على رمز (عربي أو English)"><div class="emopick"></div></div>
     <div class="field"><label>الفرعي (سيبه فاضي لو ده رئيسي)</label><input name="sub" value="${esc(sub0)}"></div>
     
     <datalist id="ct-mains">${mains.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
@@ -544,7 +544,27 @@ export function categorySheet(c = {}, onDone) {
     <div class="row gap"><button class="btn pri grow">حفظ</button>${c.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
   </form>`, (s) => {
     const f = s.querySelector('#ct');
-    s.querySelector('.emopick').onclick = (e) => { const b = e.target.closest('[data-e]'); if (!b) return; f.icon.value = b.dataset.e; s.querySelectorAll('.emopick .on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
+    // full emoji picker: tabs + search (list loads on demand)
+    const grid = s.querySelector('.emopick'), tabsEl = s.querySelector('.emotabs'), searchEl = s.querySelector('.emosearch');
+    const AR = { 'أكل': 'food|meal', 'اكل': 'food|meal', 'عربية': 'car', 'سيارة': 'car', 'بيت': 'house|home', 'فلوس': 'money|coin|dollar', 'دكتور': 'doctor|health|hospital', 'مدرسة': 'school|book|graduation', 'بنزين': 'fuel', 'لبس': 'shirt|clothes|dress', 'موبايل': 'mobile|phone', 'كهربا': 'light bulb|electric', 'مياه': 'droplet|water', 'غاز': 'fire', 'نت': 'globe|wifi', 'هدية': 'gift', 'طفل': 'baby|child', 'سفر': 'airplane|luggage', 'قهوة': 'coffee', 'سوبرماركت': 'shopping|cart', 'كلب': 'dog', 'قطة': 'cat', 'دواء': 'pill|medicine', 'ذهب': 'ring|gem|coin', 'تعليم': 'school|book', 'رياضة': 'sport|ball', 'سينما': 'movie|film' };
+    let groups = [['⭐', 'شائعة', EMOJI.map((e) => [e, ''])]], tab = 0;
+    const draw = () => {
+      const q = searchEl.value.trim().toLowerCase();
+      let list;
+      if (q) {
+        const words = Object.entries(AR).filter(([k]) => q.includes(k) || k.includes(q)).flatMap(([, v]) => v.split('|'));
+        const whole = words.map((w) => new RegExp(`\\b${w}s?\\b`)), start = /^[a-z ]+$/.test(q) ? new RegExp(`\\b${q.replace(/[^a-z ]/g, '')}`) : null;
+        list = groups.slice(1).flatMap((g) => g[2]).filter(([e, n]) => e === q || (start && start.test(n)) || whole.some((r) => r.test(n)));
+      } else list = groups[tab][2];
+      const cur = f.icon.value;
+      grid.innerHTML = list.slice(0, 400).map(([e, n]) => `<button type="button" data-e="${e}" title="${esc(n)}" class="${e === cur ? 'on' : ''}">${e}</button>`).join('') || '<p class="muted small" style="grid-column:1/-1;text-align:center">مفيش نتيجة 🤷</p>';
+      tabsEl.innerHTML = groups.map((g, i) => `<button type="button" data-t="${i}" class="${!q && i === tab ? 'on' : ''}" title="${esc(g[1])}">${g[0]}</button>`).join('');
+    };
+    draw();
+    import('./icons/emojis.js').then((m) => { groups = [groups[0], ...m.default.map(([ic, name, rows]) => [ic, name, rows.split('\n').map((r) => r.split('|'))])]; draw(); }).catch(() => {});
+    tabsEl.onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { tab = +b.dataset.t; searchEl.value = ''; draw(); grid.scrollTop = 0; } };
+    searchEl.oninput = draw;
+    grid.onclick = (e) => { const b = e.target.closest('[data-e]'); if (!b) return; f.icon.value = b.dataset.e; grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f);

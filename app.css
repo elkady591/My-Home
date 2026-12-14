@@ -568,3 +568,10 @@ header.top h1 { font-size: 18px; }
 .emopick { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 128px; overflow-y: auto; margin: 0 0 10px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
 .emopick button { border: 0; background: none; font-size: 22px; padding: 4px 0; border-radius: 8px; cursor: pointer; }
 .emopick button.on, .emopick button:active { background: var(--pri); }
+
+.emobox { margin: 0 0 10px; }
+.emotabs { display: flex; gap: 2px; overflow-x: auto; padding-bottom: 4px; }
+.emotabs button { flex: none; border: 0; background: var(--bg); font-size: 19px; padding: 4px 9px; border-radius: 9px; cursor: pointer; }
+.emotabs button.on { background: var(--pri); }
+.emosearch { width: 100%; height: 36px; margin: 2px 0 6px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font-size: 13px; }
+.emobox .emopick { margin: 0; max-height: 150px; }
