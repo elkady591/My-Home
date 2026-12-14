@@ -3,7 +3,7 @@ import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, c
 import * as F from './forms.js';
 import { VERSION } from './version.js';
 import { locale, word } from './i18n.js';
-import { glyph, glyphFor, tone, mark, badge, homeBlock, reportBlock, theme } from './theme.js';
+import { glyph, glyphFor, tone, mark, badge, homeBlock, reportBlock, theme, iconPack, setIconPack, builtinSvg, packSvg } from './theme.js';
 
 const catOf = (id) => D.get(id);
 const catLabel = (id) => { const c = catOf(id); return c ? `${glyph(c)} ${esc(D.catName(c))}` : `${mark('📦', 'box')} من غير تصنيف`; };
@@ -473,6 +473,7 @@ export function more(root) {
     ['#budgets', 'target', 'البنود والميزانيات', 'حد لكل بند في الشهر'],
     ['#wish', 'bag', 'عايز أشتري', 'تساوي كام يوم من مصروفكم؟'],
     ['#import', 'file', 'تصدير واستيراد CSV', 'ملف Excel، أو هات بياناتك من AndroMoney'],
+    ['#iconpacks', 'star', 'Icon Packs', 'اختار شكل أيقونات البنود'],
     ['#fixnames', 'gear', 'تصليح الأسماء', 'الأسماء اللي فيها علامات ؟'],
     ['#backup', 'save', 'نسخة احتياطية', 'نزّل أو رجّع كل البيانات'],
     ['#settings', 'gear', 'الإعدادات', 'الأسماء، يوم القبض، الأمان'],
@@ -747,4 +748,20 @@ function reorderAccounts() {
       toast('اتحفظ الترتيب ✅');
     };
   });
+}
+
+
+// ================= ICON PACKS =================
+const PREVIEW = ['basket', 'bolt', 'fork', 'fuel', 'wifi', 'home', 'phone', 'smile', 'pill', 'car', 'gift', 'coin'];
+export async function iconPacksView(root) {
+  root.innerHTML = `${top('Icon Packs', { back: '#more' })}<p class="muted sub">اختار شكل الأيقونات اللي جنب البنود. بيتطبّق على كل التطبيق.</p><p class="muted center">...</p>`;
+  const metas = (await import('./icons/index.js')).default;
+  const packs = await Promise.all(metas.map((m) => import(`./icons/${m.id}.js`).then((x) => x.default).catch(() => null)));
+  const card = (id, name, desc, svgOf) => `<section class="card packcard ${iconPack === id ? 'on' : ''}"><div class="ch"><div><h2 dir="auto">${esc(name)}</h2><small class="muted">${esc(desc)}</small></div><button class="btn sm ${iconPack === id ? '' : 'ghost'}" data-pack="${id}">${iconPack === id ? 'مستخدم ✓' : 'استخدم'}</button></div><div class="packrow">${PREVIEW.map((k) => `<span>${svgOf(k)}</span>`).join('')}</div></section>`;
+  root.innerHTML = `${top('Icon Packs', { back: '#more' })}
+  <p class="muted sub">اختار شكل الأيقونات اللي جنب البنود. بيتطبّق على كل التطبيق، وبيعيد تحميل الصفحة.${theme === 'classic' ? '<br><b>الشكل الأصلي (Classic) بيستخدم إيموجي، فاختار شكل تاني من الإعدادات عشان الأيقونات تظهر.</b>' : ''}</p>
+  ${card('', 'الأصلي', 'خطوط بسيطة (الحالي)', builtinSvg)}
+  ${metas.map((m, i) => (packs[i] ? card(m.id, m.name, m.desc, (k) => packSvg(packs[i], k)) : '')).join('')}
+  <p class="muted small center" dir="ltr">Icons: Lucide, Tabler, Phosphor, Material, Fluent Emoji, Noto Emoji (open source) · Font Awesome Free (CC BY 4.0) · Twemoji (CC BY 4.0, Twitter)</p>`;
+  root.querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => { if (b.dataset.pack !== iconPack) setIconPack(b.dataset.pack); }));
 }

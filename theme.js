@@ -72,7 +72,15 @@ const P = {
   play: 'M4 20V10h6v10zM10 20v-6h6v6zM14 10V4h6v6zM4 20h16',
   plus: 'M12 5v14M5 12h14',
 };
-const svg = (n) => `<svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+// the chosen icon pack (loaded once, on start); anything it lacks falls back to the built-in line icon
+const packId = localStorage.getItem('bitna_iconpack') || '';
+let PACK = null;
+if (/^[a-z-]+$/.test(packId)) { try { PACK = (await import(`./icons/${packId}.js`)).default; } catch { PACK = null; } }
+export const iconPack = PACK ? packId : '';
+export function setIconPack(id) { if (id) localStorage.setItem('bitna_iconpack', id); else localStorage.removeItem('bitna_iconpack'); location.reload(); }
+export const builtinSvg = (n) => `<svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+export const packSvg = (pack, n) => { const e = pack?.icons[n]; if (!e) return builtinSvg(n); const [w, body, h = w] = e; return `<svg class="g pk" viewBox="0 0 ${w} ${h}" aria-hidden="true">${body}</svg>`; };
+const svg = (n) => packSvg(PACK, n);
 
 // the words in a category's name decide its icon; its emoji is the next hint
 const WORDS = [

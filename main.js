@@ -204,7 +204,7 @@ function render(scrollTop) {
   const views = {
     home: V.home, accounts: V.accounts, txns: V.txnsView, tasks: V.tasksView, more: V.more, report: V.report,
     calendar: V.calendarView,
-    obligations: V.obligationsView, budgets: V.budgets, wish: V.wish, import: A.importView, backup: A.backupView, fixnames: A.fixNamesView,
+    obligations: V.obligationsView, budgets: V.budgets, wish: V.wish, import: A.importView, backup: A.backupView, fixnames: A.fixNamesView, iconpacks: V.iconPacksView,
     settings: (root) => A.settingsView(root, { onLock: lock, onSignOut: signOut }),
   };
   // don't wipe what is being typed on these pages when data syncs in the background

@@ -492,3 +492,10 @@ button.lg { display: flex; align-items: center; gap: 8px; width: 100%; padding: 
 .trend { margin: 10px 0 12px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .trend .ch { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .tr12 { gap: 2px; } .tr12 .mpair { height: 80px; } .tr12 .mpair i { max-width: 14px; } .xs { font-size: 9px; }
+
+/* icon packs */
+svg.g.pk { fill: currentColor; stroke: none; }
+.packcard.on { outline: 2px solid var(--pri); }
+.packcard .ch { align-items: center; } .packcard h2 { font-size: 17px; }
+.packrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .packrow span { width: 46px; height: 46px; border-radius: 13px; background: var(--bg); display: grid; place-items: center; color: var(--pri); font-size: 26px; }
+.packrow svg.g { width: 26px; height: 26px; }
