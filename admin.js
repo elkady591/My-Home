@@ -131,12 +131,14 @@ export function parseAndroMoney(text) {
 export function toAndroMoney() {
   const name = (id) => D.get(id)?.name || '';
   const ymd = (d) => d.replace(/-/g, '');
-  const rows = [['Id', 'Currency', 'Amount', 'Category', 'Sub-category', 'Date', 'Expense(Transfer Out)', 'Income(Transfer In)', 'Note', 'Periodic', 'Project', 'Payee/Payer', 'uid', 'Time', 'Status']];
+  // exactly the layout AndroMoney itself writes: a title row, then 14 columns
+  const hex32 = (str) => { let out = ''; for (let k = 0; k < 4; k++) { let h = 2166136261 ^ (k * 16777619); for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } out += h.toString(16).padStart(8, '0'); } return out.toUpperCase(); };
+  const rows = [['Windows Excel', 'AndroMoney', ymd(D.today()), '', '', '', '', '', '', '', '', '', '', ''], ['Id', 'Currency', 'Amount', 'Category', 'Sub-Category', 'Date', 'Expense(Transfer Out)', 'Income(Transfer In)', 'Note', 'Periodic', 'Project', 'Payee/Payer', 'uid', 'Time']];
   let n = 0;
-  const add = (amount, cat, sub, date, from, to, note, place, uid, x = {}) => rows.push([++n, 'EGP', amount, cat, sub, ymd(date), from, to, note, D.get(x.obligationId)?.freq || '', x.project || '', place, uid, (x.time || '').replace(':', ''), [x.noBalance ? 'noBalance' : '', x.noBudget ? 'noBudget' : ''].filter(Boolean).join(' ')]);
+  const add = (amount, cat, sub, date, from, to, note, place, uid, x = {}) => rows.push([++n, 'EGP', amount, cat, sub, ymd(date), from, to, note, D.get(x.obligationId)?.freq || '', x.project || '', place, /^[0-9A-F]{32}$/i.test(uid) ? uid.toUpperCase() : hex32(uid), (x.time || '').replace(':', '')]);
   const txns = D.txns().sort((a, b) => a.date.localeCompare(b.date));
   // opening balances, written the way AndroMoney writes them
-  const first = txns[0]?.date || D.today();
+  const first = '1010-01-01'; // the date AndroMoney gives opening balances
   for (const a of D.all('account')) {
     const o = +a.opening || 0;
     if (o) add(Math.abs(o), 'SYSTEM', 'INIT_AMOUNT', first, o < 0 ? a.name : '', o > 0 ? a.name : '', '', '', 'open:' + a.id);

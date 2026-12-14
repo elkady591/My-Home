@@ -1,6 +1,7 @@
 // Bump on every release (patch for fixes, minor for new features) and add a line to the log below.
-export const VERSION = '2.8.1';
+export const VERSION = '2.9.0';
 export const CHANGELOG = [
+  ['2.9.0', 'التصدير بنفس شكل ملف AndroMoney بالظبط (سطر العنوان + 14 عمود + uid + تاريخ الرصيد الافتتاحي)'],
   ['2.8.1', 'شريط التابات: 5 تابات متساوية ومتماثلة وزرار + عايم فوقهم'],
   ['2.8.0', 'شيلت 6 أشكال أيقونات (Tabler, Phosphor Duotone, Material Design, OpenMoji, Fluent Outline, MingCute) وكل ملفاتها'],
   ['2.7.3', 'كروت صفحة المزيد كل واحد بأيقونة مختلفة وبتتغير مع الباك'],
