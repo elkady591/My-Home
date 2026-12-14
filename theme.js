@@ -1,7 +1,7 @@
 // The look of the app, chosen per device: the original one, or one of three others
 // that draw categories as line icons and lay out the home and report pages their own way.
 import * as D from './store.js';
-import { esc, money } from './ui.js';
+import { esc, money, setIcoResolver } from './ui.js';
 import { word } from './i18n.js';
 
 export const THEMES = { teal: 'زمردي', classic: 'الأصلي', circles: 'دواير', blocks: 'مكعبات', notebook: 'دفتر' };
@@ -75,8 +75,10 @@ const P = {
 // the chosen icon pack (loaded once, on start); anything it lacks falls back to the built-in line icon
 const packId = localStorage.getItem('bitna_iconpack') || '';
 let PACK = null;
-if (/^[a-z-]+$/.test(packId)) { try { PACK = (await import(`./icons/${packId}.js`)).default; } catch { PACK = null; } }
+if (/^[a-z0-9-]+$/.test(packId)) { try { PACK = (await import(`./icons/${packId}.js`)).default; } catch { PACK = null; } }
 export const iconPack = PACK ? packId : '';
+// the app's own interface icons (tabs, rows, buttons) follow the pack too
+if (PACK?.ui) setIcoResolver((n) => { const e = PACK.ui[n]; if (!e) return ''; const [w, body, h = w] = e; return `<svg class="i i-${n} pk" viewBox="0 0 ${w} ${h}" aria-hidden="true">${body}</svg>`; });
 // the pack's big list (for picking a category's own icon) is only loaded when a category uses one, or the picker opens
 let XPACK = null, xLoading = null;
 export const loadPackExtra = () => (XPACK ? Promise.resolve(XPACK) : PACK ? (xLoading ||= import(`./icons/x-${packId}.js`).then((m) => (XPACK = m.default)).catch(() => (XPACK = {}))) : Promise.resolve({}));

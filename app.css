@@ -577,3 +577,5 @@ header.top h1 { font-size: 18px; }
 .emobox .emopick { margin: 0; max-height: 150px; }
 
 .emopick .pkb { padding: 5px; } .emopick .pkb svg { width: 26px; height: 26px; }
+
+svg.i.pk { fill: currentColor; stroke: none; }

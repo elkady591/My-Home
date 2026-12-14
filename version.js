@@ -1,6 +1,7 @@
 // Bump on every release (patch for fixes, minor for new features) and add a line to the log below.
-export const VERSION = '2.6.2';
+export const VERSION = '2.7.0';
 export const CHANGELOG = [
+  ['2.7.0', 'أيقونات الواجهة كلها (التصنيف، الحساب، مين، المكان، الشريط التحتي، المزيد...) بتتبع الـIcon Pack المختار + إصلاح Fluent 3D'],
   ['2.6.2', 'شيلت حقل وفلتر "المشروع" من الحركات'],
   ['2.6.1', 'زرار الرجوع في التليفون بيقفل النافذة المفتوحة (واختيار البند) بدل ما يطلّعك من البرنامج'],
   ['2.6.0', 'كل Icon Pack فيه ~400 أيقونة تختار منها لكل بند (تبويب 🎨 في تعديل البند) + بحث'],

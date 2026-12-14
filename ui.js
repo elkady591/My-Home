@@ -115,9 +115,12 @@ const PATHS = {
   file: '<path d="M6 3h8l4 4v14H6V3ZM14 3v4h4M9 13h6M9 17h6"/>',
   save: '<path d="M5 4h11l3 3v13H5V4ZM8 4v5h7V4M8 20v-6h8v6"/>',
   sort: '<path d="M8 4v16M8 4 4.5 7.5M8 4l3.500 3.500M16 20V4M16 20l-3.500-3.500M16 20l3.500-3.500"/>',
+  star: '<path d="m12 4 2.4 5 5.600.7-4.100 3.800 1.100 5.500L12 16.400 7 19l1.100-5.500L4 9.700 9.600 9z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
 };
-export const ico = (n) => `<svg class="i i-${n}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n] || ''}</svg>`;
+let icoPack = null; // set by theme.js when an icon pack with interface icons is chosen
+export const setIcoResolver = (f) => { icoPack = f; };
+export const ico = (n) => icoPack?.(n) || `<svg class="i i-${n}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n] || ''}</svg>`;
 const KIND_ICON = { cash: 'cash', bank: 'bank', wallet: 'phone', credit: 'card', savings: 'piggy' };
 export const accIcon = (a) => `<span class="ic k-${a.kind}">${ico(KIND_ICON[a.kind] || 'cash')}</span>`;
 
