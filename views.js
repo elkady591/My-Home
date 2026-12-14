@@ -393,7 +393,7 @@ export function txnsView(root) {
     <div><span>دخل</span><b class="num">${money(inc, { dec: 0 })}</b></div>
     <div><span>الفرق</span><b class="num">${money(inc - exp, { dec: 0, sign: true })}</b></div>
   </div></section>
-  ${[...byDay.entries()].map(([d, l]) => `<section class="card day"><div class="ch"><h2>${fmtWeekday(d)} ${fmtDay(d)}</h2><span class="num muted">${money(-D.sum(l.filter((t) => t.kind === 'expense').map((t) => t.amount)), { dec: 0 })}</span></div>${l.map(txnRow).join('')}</section>`).join('') || '<section class="card"><p class="empty">مفيش حركات بالفلاتر دي</p></section>'}
+  ${[...byDay.entries()].map(([d, l]) => `<section class="card day"><div class="ch"><h2>${fmtWeekday(d)} ${fmtDay(d)}</h2><span class="num muted">${money(-D.sum(l.filter((t) => t.kind === 'expense').map((t) => t.amount)), { dec: 0 })}</span></div>${l.map((t) => txnRow(t)).join('')}</section>`).join('') || '<section class="card"><p class="empty">مفيش حركات بالفلاتر دي</p></section>'}
   ${list.length > shown.length ? `<p class="muted center">بيظهر أول ${shown.length} من ${list.length}. ضيّق الفلاتر أو نزّل Excel.</p>` : ''}`;
   bindFilters(root, f, () => txnsView(root));
   bindLists(root);
@@ -436,7 +436,7 @@ export function calendarView(root) {
     ${['سبت', 'حد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة'].map((w) => `<i>${w}</i>`).join('')}
     ${cells.join('')}
   </section>
-  ${calState.day.startsWith(D.iso(first).slice(0, 7)) ? `<section class="card day"><div class="ch"><h2>${fmtWeekday(calState.day)} ${fmtDay(calState.day)}</h2></div>${sel ? sel.list.map(txnRow).join('') : '<p class="empty">مفيش حركات في اليوم ده</p>'}</section>` : ''}`;
+  ${calState.day.startsWith(D.iso(first).slice(0, 7)) ? `<section class="card day"><div class="ch"><h2>${fmtWeekday(calState.day)} ${fmtDay(calState.day)}</h2></div>${sel ? sel.list.map((t) => txnRow(t)).join('') : '<p class="empty">مفيش حركات في اليوم ده</p>'}</section>` : ''}`;
   root.querySelectorAll('[data-month]').forEach((b) => (b.onclick = () => {
     const d = new Date(y, m + +b.dataset.month, 1);
     calState.y = d.getFullYear(); calState.m = d.getMonth(); calState.day = '';
