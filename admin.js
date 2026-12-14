@@ -52,7 +52,7 @@ export function decodeText(buf) {
 
 function decodeMacNumbers(b) {
   const out = [];
-  for (let i = 3; i < b.length;) { // skip the odd opening quote and byte-order mark
+  for (let i = 4; i < b.length;) { // skip the odd opening quote, the byte-order mark and one quote
     const c = b[i];
     if (c >= 0xd8 && c <= 0xdb && i + 3 < b.length && b[i + 2] >= 0xdc && b[i + 2] <= 0xdf) {
       out.push(String.fromCharCode((c << 8) | b[i + 1], (b[i + 2] << 8) | b[i + 3])); i += 4;
@@ -110,6 +110,7 @@ export function parseAndroMoney(text) {
     const hm = g(r, C.time).replace(/\D/g, ''), time = hm.length >= 3 ? hm.padStart(4, '0').replace(/^(\d\d)(\d\d).*/, '$1:$2') : '';
     out.push({ kind, amount, date, from, to, catName, note, project, time, noBalance: /noBalance/.test(status), noBudget: /noBudget/.test(status), place: g(r, C.payee), importId: 'am:' + (g(r, C.uid) || g(r, C.id) || `${date}|${amount}|${from}|${to}|${note}`) });
   }
+  if (!out.length && rows.slice(hi + 1).length && C.amount >= 0 && !rows.slice(hi + 1).some((r) => g(r, C.amount))) throw new Error('عمود Amount فاضي في الملف ده، يعني مفيش مبالغ تتستورد. صدّر الملف من AndroMoney تاني وهو فيه المبالغ.');
   return { txns: out, accts: [...accts.keys()], opening, cats, skipped };
 }
 
