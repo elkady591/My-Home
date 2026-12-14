@@ -15,7 +15,7 @@ function top(title, { back = false, actions = '' } = {}) {
   return `<header class="top">${back ? `<a class="ib" href="${back === true ? '#more' : back}" aria-label="رجوع">${ico('back')}</a>` : ''}<h1>${title}</h1><div class="acts">${actions}</div></header>`;
 }
 
-function txnRow(t, short = false) {
+function txnRow(t, short = false, withDate = false) {
   let icon, hue = '', title, sub, cls;
   if (t.kind === 'transfer') {
     icon = mark('🔁', 'swap'); title = `تحويل: ${accName(t.accountId)} ← ${accName(t.toAccountId)}`; cls = 'tr';
@@ -28,7 +28,7 @@ function txnRow(t, short = false) {
     cls = t.kind === 'income' ? 'in' : 'out';
   }
   sub = [t.kind !== 'transfer' && t.note && catOf(t.categoryId) ? esc(short ? (D.splitCat(D.catName(catOf(t.categoryId)))[1] || D.catName(catOf(t.categoryId))) : D.catName(catOf(t.categoryId))) : '', t.kind !== 'transfer' ? accName(t.accountId) : '', t.place ? '📍' + esc(t.place) : ''].filter(Boolean).join(' · ');
-  return `<button class="item" data-txn="${t.id}"><span class="ic ${hue}">${icon}</span><span class="grow"><span class="t">${title}</span><span class="s">${sub} ${pTag(t.personId)}</span></span><span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span></button>`;
+  return `<button class="item" data-txn="${t.id}"><span class="ic ${hue}">${icon}</span><span class="grow"><span class="t">${title}</span><span class="s">${sub} ${pTag(t.personId)}</span></span>${withDate ? `<span class="amtcol"><span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span><small class="dt">${esc(fmtDay(t.date))}${t.date.slice(0, 4) !== D.today().slice(0, 4) ? ' ' + t.date.slice(0, 4) : ''}${t.time ? ' · ' + esc(t.time) : ''}</small></span>` : `<span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span>`}</button>`;
 }
 
 function taskRow(t) {
@@ -278,7 +278,7 @@ function accountDetail(a) {
     <div class="total">${a.kind === 'credit' ? 'المستحق' : 'الرصيد'} <b class="num">${money(a.kind === 'credit' ? -b : b)} ${CUR}</b></div>
     <div class="row gap"><button class="btn grow" id="exp">− مصروف</button><button class="btn grow" id="inc">+ دخل</button><button class="btn grow" id="trf">🔁 تحويل</button></div>
     <h4>آخر الحركات</h4>
-    <div class="list">${list.length ? list.map(txnRow).join('') : '<p class="empty">مفيش حركات</p>'}</div>
+    <div class="list">${list.length ? list.map((t) => txnRow(t, false, true)).join('') : '<p class="empty">مفيش حركات</p>'}</div>
   `, (s) => {
     s.querySelector('#edit').onclick = () => F.accountSheet(a);
     s.querySelector('#exp').onclick = () => F.txnSheet({}, { kind: 'expense', accountId: a.id });

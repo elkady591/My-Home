@@ -594,3 +594,6 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .nav .fab svg.i { width: 26px; height: 26px; stroke-width: 2.4; }
 [data-theme=circles] .nav, [data-theme=blocks] .nav, [data-theme=notebook] .nav { box-shadow: none; }
 .nav .fab svg.pk { filter: brightness(0) invert(1); }
+
+.amtcol { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.amtcol .dt { font-size: 10.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
