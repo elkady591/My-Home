@@ -1,6 +1,7 @@
 // Bump on every release (patch for fixes, minor for new features) and add a line to the log below.
-export const VERSION = '2.2.0';
+export const VERSION = '2.3.0';
 export const CHANGELOG = [
+  ['2.3.0', 'اختيار البند: بيفتح على المحدد لوحده + ضغطة طويلة على أساسي أو فرعي = تعديل ومسح'],
   ['2.2.0', 'فلتر البند: أساسي + فرعي (من غير فرعي = كل الفرعيات)'],
   ['2.1.0', '7 أشكال أيقونات جديدة وكريتف (OpenMoji, Fluent 3D, Noto Classic...)'],
   ['2.0.0', 'Icon Packs: 10 أشكال لأيقونات البنود (المزيد ← Icon Packs)'],

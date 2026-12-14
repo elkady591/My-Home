@@ -47,7 +47,7 @@ function mostUsed(kind) {
   for (const t of D.txns()) if (t.kind === kind && t.categoryId) n.set(t.categoryId, (n.get(t.categoryId) || 0) + 1);
   return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => D.get(id)).filter((c) => c && !c.deleted).slice(0, 8);
 }
-const subRow = (c, label, selected) => `<label class="subrow"><input type="radio" name="categoryId" value="${c.id}" ${c.id === selected ? 'checked' : ''}><span class="${tone(c)}">${glyph(c)} ${esc(label)}</span></label>`;
+const subRow = (c, label, selected) => `<label class="subrow" data-cid="${c.id}"><input type="radio" name="categoryId" value="${c.id}" ${c.id === selected ? 'checked' : ''}><span class="${tone(c)}">${glyph(c)} ${esc(label)}</span></label>`;
 
 function catPicker(kind, selected) {
   const groups = catGroups(kind), used = mostUsed(kind);
@@ -58,8 +58,57 @@ function catPicker(kind, selected) {
   for (const g of groups) panes.push({ key: g.main, icon: glyph(g.own || g.subs[0].c) || '🏷️', tone: tone(g.own || g.subs[0].c), title: word(g.main, g.own?.ar), rows: [...(g.own ? [[g.own, g.subs.length ? 'عام' : word(g.main, g.own.ar)]] : []), ...g.subs.map((x) => [x.c, x.label])] });
   if (!panes.some((p) => p.key === open)) open = panes[0]?.key;
   // the selected radio must exist only once, so "most used" does not pre-check
-  return `<div class="cols"><div class="mains">${panes.map((p, i) => `<button type="button" data-pane="${i}" class="${p.key === open ? 'on' : ''}"><i class="${p.tone || ''}">${p.icon}</i><span>${esc(p.title)}</span></button>`).join('')}</div>
+  return `<div class="cols"><div class="mains">${panes.map((p, i) => `<button type="button" data-pane="${i}" data-main="${p.key === '★' ? '' : esc(p.key)}" class="${p.key === open ? 'on' : ''}"><i class="${p.tone || ''}">${p.icon}</i><span>${esc(p.title)}</span></button>`).join('')}</div>
     <div class="subs">${panes.map((p, i) => `<div data-of="${i}" ${p.key === open ? '' : 'hidden'}>${p.rows.map(([c, label]) => subRow(c, label, p.key === '★' ? '' : selected)).join('')}</div>`).join('')}</div></div>`;
+}
+// put the chosen main/sub in the middle of their lists instead of making me hunt for them
+function scrollToChosen(root) {
+  const mid = (box, el) => { if (!box || !el) return; const b = box.getBoundingClientRect(), r = el.getBoundingClientRect(); box.scrollTop += (r.top - b.top) - (b.height - r.height) / 2; };
+  const on = root.querySelector('.mains button.on');
+  mid(root.querySelector('.mains'), on);
+  const pane = on && root.querySelector(`.subs [data-of="${on.dataset.pane}"]`);
+  mid(root.querySelector('.subs'), pane?.querySelector('input:checked')?.closest('label'));
+}
+
+// small Modify / Delete popup that appears under a long press
+function pressMenu(x, y, title, onEdit, onDel) {
+  document.querySelector('.pressmenu')?.remove();
+  const m = document.createElement('div');
+  m.className = 'pressmenu';
+  m.innerHTML = `<div class="pt">${esc(title)}</div><button type="button" data-a="e">✏️ تعديل</button><button type="button" data-a="d">🗑️ مسح</button>`;
+  document.body.appendChild(m);
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(x - w / 2, innerWidth - w - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(y - 10, innerHeight - h - 8)) + 'px';
+  const off = () => { m.remove(); document.removeEventListener('pointerdown', away, true); };
+  const away = (e) => { if (!m.contains(e.target)) off(); };
+  setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
+  m.onclick = (e) => { const a = e.target.dataset?.a; if (!a) return; off(); (a === 'e' ? onEdit : onDel)(); };
+}
+
+function editMain(kind, main, then) {
+  openSheet(`<form id="mn"><h3>تعديل "${esc(main)}"</h3><div class="field"><label>الاسم الجديد</label><input name="n" value="${esc(main)}" autofocus></div><div class="row gap"><button class="btn pri grow">حفظ</button></div></form>`, (s) => {
+    s.querySelector('#mn').onsubmit = (e) => {
+      e.preventDefault();
+      const n = s.querySelector('[name=n]').value.trim();
+      if (!n) return;
+      for (const x of D.categories(kind)) { const [m, sb] = D.splitCat(x.name); if (m === main) D.put({ ...x, name: sb ? n + D.CAT_SEP + sb : n }); }
+      closeSheet(); toast('اتحفظ ✓');
+    };
+    return () => setTimeout(then, 0);
+  });
+}
+async function deleteCats(label, cats) {
+  const ids = new Set(cats.map((c) => c.id)), list = D.txns().filter((t) => ids.has(t.categoryId));
+  const how = await chooseSheet(`تمسح "${label}"؟`, list.length ? `عليه ${list.length} حركة.` : 'مفيش عليه حركات.', list.length ? [
+    { value: 'keep', label: 'امسح البند وسيب حركاته زي ما هي', cls: 'pri' },
+    { value: 'all', label: 'امسح البند ومعاه حركاته (الفلوس هترجع للحسابات)', cls: 'danger' },
+  ] : [{ value: 'all', label: 'امسح', cls: 'danger' }]);
+  if (!how) return false;
+  if (how === 'keep') for (const c of cats) D.put({ ...D.get(c.id), deleted: true });
+  else { for (const t of list) removeTxn(t); for (const c of cats) D.remove(c.id); }
+  toast('اتمسح');
+  return true;
 }
 const KEYS = ['AC', 'DEL', 'OK', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', '0', '.', '+'];
 const WEEK = ['الأحد', 'الإتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
@@ -136,14 +185,53 @@ export function txnSheet(t = {}, preset = {}) {
     const showCat = () => { const c = chosenCat(); s.querySelector('#pickcat').innerHTML = c ? `${glyph(c)} ${esc(D.catName(c))}` : 'اختار'; };
     const fillMains = () => { s.querySelector('#dl-mains').innerHTML = [...new Set(D.categories(kindNow()).map((c) => D.splitCat(c.name)[0]))].map((m) => `<option value="${esc(m)}">`).join(''); };
     showCat(); fillMains();
-    s.querySelector('#pickcat').onclick = () => { pick.hidden = !pick.hidden; pad.hidden = true; };
+    s.querySelector('#pickcat').onclick = () => { pick.hidden = !pick.hidden; pad.hidden = true; if (!pick.hidden) requestAnimationFrame(() => scrollToChosen(s)); };
     s.querySelector('#cats').addEventListener('change', () => { showCat(); pick.hidden = true; });
     s.querySelector('#cats').addEventListener('click', (e) => {
       const b = e.target.closest('[data-pane]');
       if (!b) return;
       s.querySelectorAll('[data-pane]').forEach((x) => x.classList.toggle('on', x === b));
       s.querySelectorAll('[data-of]').forEach((x) => (x.hidden = x.dataset.of !== b.dataset.pane));
+      scrollToChosen(s);
     });
+
+    // long press on a main or sub category => Modify / Delete (like AndroMoney)
+    const reopen = () => {
+      const d = formData(f), v = calc(expr);
+      const keep = { ...t, kind: f.dataset.kind, date: d.date, time: d.time, accountId: d.accountId, toAccountId: d.toAccountId, personId: d.personId, project: d.project, place: d.place, note: d.note, categoryId: d.categoryId || '', noBalance: !d.inBalance, noBudget: !d.inBudget };
+      if (isFinite(v) && v > 0) keep.amount = v; else delete keep.amount;
+      txnSheet(keep, {});
+    };
+    let pressT = 0, swallow = false, sx = 0, sy = 0;
+    const cats = s.querySelector('#cats');
+    cats.addEventListener('contextmenu', (e) => e.preventDefault());
+    cats.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('[data-pane], .subrow');
+      swallow = false;
+      if (!el) return;
+      sx = e.clientX; sy = e.clientY;
+      clearTimeout(pressT);
+      pressT = setTimeout(() => {
+        swallow = true;
+        navigator.vibrate?.(15);
+        const kind = kindNow();
+        if (el.dataset.cid) {
+          const c = D.get(el.dataset.cid);
+          if (!c) return;
+          pressMenu(sx, sy, D.catName(c), () => categorySheet(c, reopen), async () => { await deleteCats(D.catName(c), [c]); reopen(); });
+        } else if (el.dataset.main) {
+          const main = el.dataset.main, group = D.categories(kind).filter((x) => D.splitCat(x.name)[0] === main);
+          const own = group.find((x) => !D.splitCat(x.name)[1]);
+          pressMenu(sx, sy, main, () => (own ? categorySheet(own, reopen) : editMain(kind, main, reopen)), async () => { await deleteCats(main + (group.length > 1 ? ' وكل فرعياته' : ''), group); reopen(); });
+        }
+      }, 500);
+    });
+    const stopPress = () => clearTimeout(pressT);
+    cats.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) stopPress(); });
+    cats.addEventListener('pointerup', stopPress); cats.addEventListener('pointercancel', stopPress);
+    cats.addEventListener('scroll', stopPress, true);
+    // the tap that ends a long press must not also pick the category
+    for (const ev of ['click', 'change']) cats.addEventListener(ev, (e) => { if (swallow) { e.stopImmediatePropagation(); e.preventDefault(); if (ev === 'click') swallow = false; } }, true);
     s.querySelector('#addcat').onclick = () => { box.hidden = false; s.querySelector('#newmain').focus(); };
     const saveCat = () => {
       const main = s.querySelector('#newmain').value.trim(), sub = s.querySelector('#newsub').value.trim();
@@ -432,7 +520,7 @@ export async function unpayObligation(id, date) {
 }
 
 // ---------------- category ----------------
-export function categorySheet(c = {}) {
+export function categorySheet(c = {}, onDone) {
   c = { kind: 'expense', icon: '📦', ...c };
   const [main0, sub0] = D.splitCat(c.name || '');
   const mains = [...new Set(D.categories(c.kind).map((x) => D.splitCat(x.name)[0]))];
@@ -472,11 +560,13 @@ export function categorySheet(c = {}) {
         { value: 'keep', label: 'امسح البند وسيب حركاته زي ما هي', cls: 'pri' },
         { value: 'all', label: 'امسح البند ومعاه حركاته (الفلوس هترجع للحسابات)', cls: 'danger' },
       ] : [{ value: 'all', label: 'امسح', cls: 'danger' }]);
-      if (!how) return;
+      if (!how) { onDone?.(); return; }
       if (how === 'keep') D.put({ ...D.get(c.id), deleted: true });
       else { for (const t of list) removeTxn(t); D.remove(c.id); }
       toast('اتمسح');
+      onDone?.();
     });
+    return onDone ? () => setTimeout(onDone, 0) : undefined;
   });
 }
 export { money };
