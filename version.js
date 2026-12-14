@@ -1,6 +1,7 @@
 // Bump on every release (patch for fixes, minor for new features) and add a line to the log below.
-export const VERSION = '2.11.0';
+export const VERSION = '2.11.1';
 export const CHANGELOG = [
+  ['2.11.1', 'شيل الوقت من تحت المبلغ وسيب التاريخ بس'],
   ['2.11.0', 'تاريخ كل حركة (والوقت) تحت المبلغ في شاشة الحساب'],
   ['2.10.0', 'وضع "متفرج" للشريك: يتحكم في حساباته بس والباقي قراءة (الإعدادات ← متفرج)'],
   ['2.9.0', 'التصدير بنفس شكل ملف AndroMoney بالظبط (سطر العنوان + 14 عمود + uid + تاريخ الرصيد الافتتاحي)'],

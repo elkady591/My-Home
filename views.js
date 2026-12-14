@@ -28,7 +28,7 @@ function txnRow(t, short = false, withDate = false) {
     cls = t.kind === 'income' ? 'in' : 'out';
   }
   sub = [t.kind !== 'transfer' && t.note && catOf(t.categoryId) ? esc(short ? (D.splitCat(D.catName(catOf(t.categoryId)))[1] || D.catName(catOf(t.categoryId))) : D.catName(catOf(t.categoryId))) : '', t.kind !== 'transfer' ? accName(t.accountId) : '', t.place ? '📍' + esc(t.place) : ''].filter(Boolean).join(' · ');
-  return `<button class="item" data-txn="${t.id}"><span class="ic ${hue}">${icon}</span><span class="grow"><span class="t">${title}</span><span class="s">${sub} ${pTag(t.personId)}</span></span>${withDate ? `<span class="amtcol"><span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span><small class="dt">${esc(fmtDay(t.date))}${t.date.slice(0, 4) !== D.today().slice(0, 4) ? ' ' + t.date.slice(0, 4) : ''}${t.time ? ' · ' + esc(t.time) : ''}</small></span>` : `<span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span>`}</button>`;
+  return `<button class="item" data-txn="${t.id}"><span class="ic ${hue}">${icon}</span><span class="grow"><span class="t">${title}</span><span class="s">${sub} ${pTag(t.personId)}</span></span>${withDate ? `<span class="amtcol"><span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span><small class="dt">${esc(fmtDay(t.date))}${t.date.slice(0, 4) !== D.today().slice(0, 4) ? ' ' + t.date.slice(0, 4) : ''}</small></span>` : `<span class="num ${cls}">${t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}${money(t.amount)}</span>`}</button>`;
 }
 
 function taskRow(t) {
