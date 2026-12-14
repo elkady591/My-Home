@@ -579,3 +579,6 @@ header.top h1 { font-size: 18px; }
 .emopick .pkb { padding: 5px; } .emopick .pkb svg { width: 26px; height: 26px; }
 
 svg.i.pk { fill: currentColor; stroke: none; }
+
+.nav { grid-template-columns: repeat(6, 1fr); }
+.nav a { font-size: 10px; }

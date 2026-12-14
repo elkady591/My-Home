@@ -188,6 +188,7 @@ function renderShell() {
     <button class="fab" id="fab" aria-label="إضافة">${ico('plus')}</button>
     <a href="#txns" data-r="txns"><i>${ico('list')}</i><span>الحركات</span></a>
     <a href="#tasks" data-r="tasks"><i>${ico('check')}</i><span>المهام</span></a>
+    <a href="#more" data-r="more"><i>${ico('more')}</i><span>المزيد</span></a>
   </nav>`;
   document.getElementById('fab').onclick = () => (route() === 'tasks' ? taskSheet() : txnSheet());
 }
@@ -212,7 +213,8 @@ function render(scrollTop) {
   if (!scrollTop && view.dataset.r === r && ['wish', 'import', 'settings', 'fixnames'].includes(r)) return;
   (views[r] || V.home)(view);
   view.dataset.r = r;
-  document.querySelectorAll('.nav [data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === r));
+  const tab = ['report', 'calendar', 'obligations', 'budgets', 'wish', 'import', 'backup', 'fixnames', 'iconpacks', 'settings'].includes(r) ? 'more' : r;
+  document.querySelectorAll('.nav [data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === tab));
   window.scrollTo(0, scrollTop ? 0 : y);
   if (focusName) {
     const el = view.querySelector(`[name="${focusName}"]`);
