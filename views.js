@@ -253,9 +253,9 @@ export function accounts(root) {
   ${top('فلوسنا', { actions: `<button class="ib" id="srt" aria-label="ترتيب الحسابات">${ico('sort')}</button><button class="ib" id="tr" aria-label="تحويل">${ico('swap')}</button><button class="ib pri" id="add" aria-label="حساب جديد">${ico('plus')}</button>` })}
   <div class="seg">${tabs.map((x) => `<button data-acc-who="${x.id}" class="${x.id === who ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>
   <section class="card totals">
+    <div class="bal ${assets + debts < 0 ? 'minus' : ''}"><span>الرصيد</span><b class="num">${amount(assets + debts)}</b></div>
     <div class="pos"><span>إجمالي الفلوس</span><b class="num">${amount(assets)}</b></div>
     <div class="neg"><span>إجمالي اللي علينا</span><b class="num">${amount(debts)}</b></div>
-    <div class="bal ${assets + debts < 0 ? 'minus' : ''}"><span>الرصيد</span><b class="num">${amount(assets + debts)}</b></div>
   </section>
   ${counted.length ? `<section class="card acclist2">${counted.map(row).join('')}</section>` : ''}
   ${sharedCounted.length ? `<h3 class="outhead">حسابات مشتركة · ${amount(sharedTotal)} (مش داخلة في الإجمالي فوق)</h3><section class="card acclist2">${sharedCounted.map(row).join('')}</section>` : ''}

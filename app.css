@@ -199,7 +199,7 @@ body[data-sync=pending] #syncchip { display: block; }
 .totals > div { display: flex; justify-content: space-between; padding: 7px 8px; font-weight: 700; font-size: 16px; }
 .totals .pos { color: #0a7d2c; border-bottom: 1px solid #0001; }
 .totals .neg { color: #d9523c; }
-.totals .bal { background: #0a7d2c; color: #fff; border-radius: 8px; }
+.totals .bal { background: #0a7d2c; color: #fff; border-radius: 8px; margin-bottom: 4px; }
 .totals .bal.minus { background: #c0402c; }
 .card.acclist2 { padding: 2px 14px; }
 .accrow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 0; background: none; border: 0; border-bottom: 1px solid #0001; font: inherit; color: inherit; text-align: start; cursor: pointer; }
