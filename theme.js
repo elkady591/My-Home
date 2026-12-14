@@ -77,6 +77,16 @@ const packId = localStorage.getItem('bitna_iconpack') || '';
 let PACK = null;
 if (/^[a-z-]+$/.test(packId)) { try { PACK = (await import(`./icons/${packId}.js`)).default; } catch { PACK = null; } }
 export const iconPack = PACK ? packId : '';
+// the pack's big list (for picking a category's own icon) is only loaded when a category uses one, or the picker opens
+let XPACK = null, xLoading = null;
+export const loadPackExtra = () => (XPACK ? Promise.resolve(XPACK) : PACK ? (xLoading ||= import(`./icons/x-${packId}.js`).then((m) => (XPACK = m.default)).catch(() => (XPACK = {}))) : Promise.resolve({}));
+if (PACK && localStorage.getItem('bitna_ik')) await loadPackExtra();
+export const xSvg = (e) => { const [w, body, h = w] = e; return `<svg class="g pk" viewBox="0 0 ${w} ${h}" aria-hidden="true">${body}</svg>`; };
+const ikSvg = (c) => {
+  if (!c?.ik || !PACK) return '';
+  if (!XPACK) { if (!xLoading) { localStorage.setItem('bitna_ik', '1'); loadPackExtra().then(() => window.dispatchEvent(new Event('xpack'))); } return ''; }
+  return XPACK[c.ik] ? xSvg(XPACK[c.ik]) : '';
+};
 export function setIconPack(id) { if (id) localStorage.setItem('bitna_iconpack', id); else localStorage.removeItem('bitna_iconpack'); location.reload(); }
 export const builtinSvg = (n) => `<svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 export const packSvg = (pack, n) => { const e = pack?.icons[n]; if (!e) return builtinSvg(n); const [w, body, h = w] = e; return `<svg class="g pk" viewBox="0 0 ${w} ${h}" aria-hidden="true">${body}</svg>`; };
@@ -101,7 +111,8 @@ const glyphName = (c) => {
 };
 
 // a transaction's own note can name its icon better than its category does ("Clothes" under a kids category)
-export const glyphFor = (c, note) => (plain ? glyph(c) : svg(pick((note || '').toLowerCase()) || glyphName(c)));
+export const glyphFor = (c, note) => (plain ? glyph(c) : svg0(pick((note || '').toLowerCase())) || glyph(c));
+const svg0 = (n) => (n ? svg(n) : '');
 
 // a category keeps the colour of its main category
 export function tone(c) {
@@ -111,7 +122,7 @@ export function tone(c) {
   for (const ch of main) h = (h * 31 + ch.codePointAt(0)) % 9973;
   return 'c' + ((h % 6) + 1);
 }
-export const glyph = (c) => (plain ? esc(c?.icon || '') : svg(c ? glyphName(c) : 'box'));
+export const glyph = (c) => (plain ? esc(c?.icon || '') : ikSvg(c) || svg(c ? glyphName(c) : 'box'));
 // for the few icons that are not a category: a transfer, a bill, "most used"
 export const mark = (emoji, name) => (plain ? emoji : svg(name));
 export const badge = (c, fallback = '📦') => `<span class="ic ${tone(c)}">${c ? glyph(c) : mark(fallback, 'box')}</span>`;

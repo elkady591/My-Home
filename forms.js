@@ -1,5 +1,5 @@
 import { word } from './i18n.js';
-import { glyph, tone, mark } from './theme.js';
+import { glyph, tone, mark, iconPack, loadPackExtra, xSvg } from './theme.js';
 import * as D from './store.js';
 import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, chooseSheet, formData, chips, accIcon, ico, keyFeedback } from './ui.js';
 
@@ -535,7 +535,7 @@ export function categorySheet(c = {}, onDone) {
       <div class="field"><label>رمز</label><input name="icon" value="${esc(c.icon)}" maxlength="4" style="text-align:center;font-size:22px"></div>
       <div class="field"><label>التصنيف الرئيسي</label><input name="main" list="ct-mains" value="${esc(main0)}" ${c.id ? '' : 'autofocus'}></div>
     </div>
-    <div class="emobox"><div class="emotabs"></div><input class="emosearch" type="search" placeholder="🔎 دوّر على رمز (عربي أو English)"><div class="emopick"></div></div>
+    <input type="hidden" name="ik" value="${esc(c.ik || '')}"><div class="emobox"><div class="emotabs"></div><input class="emosearch" type="search" placeholder="🔎 دوّر على رمز (عربي أو English)"><div class="emopick"></div></div>
     <div class="field"><label>الفرعي (سيبه فاضي لو ده رئيسي)</label><input name="sub" value="${esc(sub0)}"></div>
     
     <datalist id="ct-mains">${mains.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
@@ -547,24 +547,37 @@ export function categorySheet(c = {}, onDone) {
     // full emoji picker: tabs + search (list loads on demand)
     const grid = s.querySelector('.emopick'), tabsEl = s.querySelector('.emotabs'), searchEl = s.querySelector('.emosearch');
     const AR = { 'أكل': 'food|meal', 'اكل': 'food|meal', 'عربية': 'car', 'سيارة': 'car', 'بيت': 'house|home', 'فلوس': 'money|coin|dollar', 'دكتور': 'doctor|health|hospital', 'مدرسة': 'school|book|graduation', 'بنزين': 'fuel', 'لبس': 'shirt|clothes|dress', 'موبايل': 'mobile|phone', 'كهربا': 'light bulb|electric', 'مياه': 'droplet|water', 'غاز': 'fire', 'نت': 'globe|wifi', 'هدية': 'gift', 'طفل': 'baby|child', 'سفر': 'airplane|luggage', 'قهوة': 'coffee', 'سوبرماركت': 'shopping|cart', 'كلب': 'dog', 'قطة': 'cat', 'دواء': 'pill|medicine', 'ذهب': 'ring|gem|coin', 'تعليم': 'school|book', 'رياضة': 'sport|ball', 'سينما': 'movie|film' };
-    let groups = [['⭐', 'شائعة', EMOJI.map((e) => [e, ''])]], tab = 0;
+    let groups = [['⭐', 'شائعة', EMOJI.map((e) => [e, ''])]], tab = 0, packList = null;
+    const hasPack = !!iconPack;
+    if (hasPack) { groups.unshift(['🎨', 'أيقونات الشكل اللي اخترته', []]); loadPackExtra().then((x) => { packList = Object.entries(x).sort((a, b) => a[0].localeCompare(b[0])); draw(); }); }
     const draw = () => {
       const q = searchEl.value.trim().toLowerCase();
       let list;
+      if (hasPack && tab === 0) {
+        const cur = f.ik.value;
+        const ws = q ? [q, ...Object.entries(AR).filter(([k]) => q.includes(k) || k.includes(q)).flatMap(([, v]) => v.split('|'))].map((w) => new RegExp('(^|-)' + w.replace(/[^a-z0-9]/g, ''))) : null;
+        grid.innerHTML = packList ? packList.filter(([n]) => !ws || ws.some((r) => r.test(n))).map(([n, e]) => `<button type="button" data-k="${esc(n)}" title="${esc(n)}" class="pkb ${n === cur ? 'on' : ''}">${xSvg(e)}</button>`).join('') || '<p class="muted small" style="grid-column:1/-1;text-align:center">الشكل ده مفيش فيه أيقونات إضافية</p>' : '<p class="muted small" style="grid-column:1/-1;text-align:center">⏳ بيحمّل...</p>';
+        tabsEl.innerHTML = groups.map((g, i) => `<button type="button" data-t="${i}" class="${i === tab ? 'on' : ''}" title="${esc(g[1])}">${g[0]}</button>`).join('');
+        return;
+      }
       if (q) {
         const words = Object.entries(AR).filter(([k]) => q.includes(k) || k.includes(q)).flatMap(([, v]) => v.split('|'));
         const whole = words.map((w) => new RegExp(`\\b${w}s?\\b`)), start = /^[a-z ]+$/.test(q) ? new RegExp(`\\b${q.replace(/[^a-z ]/g, '')}`) : null;
-        list = groups.slice(1).flatMap((g) => g[2]).filter(([e, n]) => e === q || (start && start.test(n)) || whole.some((r) => r.test(n)));
+        list = groups.slice(hasPack ? 2 : 1).flatMap((g) => g[2]).filter(([e, n]) => e === q || (start && start.test(n)) || whole.some((r) => r.test(n)));
       } else list = groups[tab][2];
       const cur = f.icon.value;
       grid.innerHTML = list.slice(0, 400).map(([e, n]) => `<button type="button" data-e="${e}" title="${esc(n)}" class="${e === cur ? 'on' : ''}">${e}</button>`).join('') || '<p class="muted small" style="grid-column:1/-1;text-align:center">مفيش نتيجة 🤷</p>';
       tabsEl.innerHTML = groups.map((g, i) => `<button type="button" data-t="${i}" class="${!q && i === tab ? 'on' : ''}" title="${esc(g[1])}">${g[0]}</button>`).join('');
     };
     draw();
-    import('./icons/emojis.js').then((m) => { groups = [groups[0], ...m.default.map(([ic, name, rows]) => [ic, name, rows.split('\n').map((r) => r.split('|'))])]; draw(); }).catch(() => {});
+    import('./icons/emojis.js').then((m) => { groups = [...groups.slice(0, hasPack ? 2 : 1), ...m.default.map(([ic, name, rows]) => [ic, name, rows.split('\n').map((r) => r.split('|'))])]; draw(); }).catch(() => {});
     tabsEl.onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { tab = +b.dataset.t; searchEl.value = ''; draw(); grid.scrollTop = 0; } };
     searchEl.oninput = draw;
-    grid.onclick = (e) => { const b = e.target.closest('[data-e]'); if (!b) return; f.icon.value = b.dataset.e; grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
+    grid.onclick = (e) => {
+      const k = e.target.closest('[data-k]');
+      if (k) { f.ik.value = k.dataset.k; grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); k.classList.add('on'); return; }
+      const b = e.target.closest('[data-e]'); if (!b) return; f.ik.value = ''; f.icon.value = b.dataset.e; grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on');
+    };
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f);
@@ -577,7 +590,8 @@ export function categorySheet(c = {}, onDone) {
         for (const x of D.categories(c.kind)) if (D.splitCat(x.name)[1] && D.splitCat(x.name)[0] === main0) D.put({ ...x, name: main + D.CAT_SEP + D.splitCat(x.name)[1] });
       }
       if (sub && !D.categories(d.kind).some((x) => x.name === main && x.id !== c.id)) D.put({ type: 'category', kind: d.kind, name: main, icon: D.iconFor(main) || '🏷️', order: Date.now() });
-      D.put({ type: 'category', id: c.id, name, ar: c.ar, icon: d.icon, kind: d.kind, budget: b > 0 ? b : null, order: c.order ?? Date.now() });
+      if (d.ik) localStorage.setItem('bitna_ik', '1');
+      D.put({ type: 'category', id: c.id, name, ar: c.ar, icon: d.icon, ik: d.ik || '', kind: d.kind, budget: b > 0 ? b : null, order: c.order ?? Date.now() });
       closeSheet(); toast('اتحفظ ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {

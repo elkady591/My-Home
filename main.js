@@ -174,6 +174,7 @@ async function start(h, key, seed) {
   renderShell();
   D.cleanOldCategories();
   D.onChange(() => render());
+  window.addEventListener('xpack', () => { if (!sheetOpen()) render(false); });
   window.addEventListener('hashchange', () => { if (sheetOpen()) closeSheet(); render(true); });
   render(true);
   window.__bitna = { D };

@@ -575,3 +575,5 @@ header.top h1 { font-size: 18px; }
 .emotabs button.on { background: var(--pri); }
 .emosearch { width: 100%; height: 36px; margin: 2px 0 6px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font-size: 13px; }
 .emobox .emopick { margin: 0; max-height: 150px; }
+
+.emopick .pkb { padding: 5px; } .emopick .pkb svg { width: 26px; height: 26px; }
