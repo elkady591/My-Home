@@ -75,7 +75,7 @@ const P = {
 // the chosen icon pack (loaded once, on start); anything it lacks falls back to the built-in line icon
 const packId = localStorage.getItem('bitna_iconpack') || '';
 let PACK = null;
-if (/^[a-z0-9-]+$/.test(packId)) { try { PACK = (await import(`./icons/${packId}.js`)).default; } catch { PACK = null; } }
+if (/^[a-z0-9-]+$/.test(packId)) { try { PACK = (await import(`./icons/${packId}.js`)).default; } catch { PACK = null; localStorage.removeItem('bitna_iconpack'); } }
 export const iconPack = PACK ? packId : '';
 // the app's own interface icons (tabs, rows, buttons) follow the pack too
 if (PACK?.ui) setIcoResolver((n) => { const e = PACK.ui[n]; if (!e) return ''; const [w, body, h = w] = e; return `<svg class="i i-${n} pk" viewBox="0 0 ${w} ${h}" aria-hidden="true">${body}</svg>`; });

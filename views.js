@@ -776,6 +776,6 @@ export async function iconPacksView(root) {
   <p class="muted sub">اختار شكل الأيقونات اللي جنب البنود. بيتطبّق على كل التطبيق، وبيعيد تحميل الصفحة.${theme === 'classic' ? '<br><b>الشكل الأصلي (Classic) بيستخدم إيموجي، فاختار شكل تاني من الإعدادات عشان الأيقونات تظهر.</b>' : ''}</p>
   ${card('', 'الأصلي', 'خطوط بسيطة (الحالي)', builtinSvg)}
   ${metas.map((m, i) => (packs[i] ? card(m.id, m.name, m.desc, (k) => packSvg(packs[i], k)) : '')).join('')}
-  <p class="muted small center" dir="ltr">Icons via Iconify: Lucide, Tabler, Phosphor, Material, Fluent, Noto, Icon Park, MingCute · Font Awesome Free, Twemoji, EmojiOne (CC BY) · OpenMoji (CC BY-SA 4.0)</p>`;
+  <p class="muted small center" dir="ltr">Icons via Iconify: Lucide, Phosphor, Material Symbols, Fluent, Noto, Icon Park · Font Awesome Free, Twemoji, EmojiOne (CC BY)</p>`;
   root.querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => { if (b.dataset.pack !== iconPack) setIconPack(b.dataset.pack); }));
 }
