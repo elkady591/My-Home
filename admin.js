@@ -41,11 +41,30 @@ export function decodeText(buf) {
       i += 5;
     } else out.push(b[i]);
   }
+  // "Mac Numbers" export: characters under U+0100 are one byte, every other one is two bytes (big endian, emoji as surrogate pairs)
+  if (b[0] === 0x22 && b[1] === 0xfe && b[2] === 0xff) return decodeMacNumbers(b);
   const text = new TextDecoder('utf-8').decode(new Uint8Array(out));
   // an old Arabic (windows-1256) file is mostly unreadable as UTF-8
   const bad = text.split('�').length - 1;
   const good = (text.match(/[^\x00-\x7f�]/g) || []).length;
   return bad > good ? new TextDecoder('windows-1256').decode(buf) : text;
+}
+
+function decodeMacNumbers(b) {
+  const out = [];
+  for (let i = 3; i < b.length;) { // skip the odd opening quote and byte-order mark
+    const c = b[i];
+    if (c >= 0xd8 && c <= 0xdb && i + 3 < b.length && b[i + 2] >= 0xdc && b[i + 2] <= 0xdf) {
+      out.push(String.fromCharCode((c << 8) | b[i + 1], (b[i + 2] << 8) | b[i + 3])); i += 4;
+    } else if (c < 0x20 && c !== 0x0a && c !== 0x0d && c !== 0x09 && i + 1 < b.length) {
+      out.push(String.fromCharCode((c << 8) | b[i + 1])); i += 2; // Arabic and other letters: U+06xx
+    } else if (c >= 0x20 && c < 0x80 && i + 1 < b.length && b[i + 1] >= 0x80 && !(b[i + 1] >= 0xd8 && b[i + 1] <= 0xdb)) {
+      out.push(String.fromCharCode((c << 8) | b[i + 1])); i += 2; // symbols such as U+26FD
+    } else if (c < 0x80) { out.push(String.fromCharCode(c)); i++; }
+    else if (i + 1 < b.length) { out.push(String.fromCharCode((c << 8) | b[i + 1])); i += 2; }
+    else { out.push('\ufffd'); i++; }
+  }
+  return out.join('').replace(/\ufeff/g, '');
 }
 
 export function parseAndroMoney(text) {
@@ -386,9 +405,28 @@ export function fixNamesView(root) {
   const sample = (t) => `${fmtDay(t.date)} · ${money(t.amount, { dec: 0 })} ${CUR}${D.get(t.categoryId) ? ' · ' + esc(D.catName(D.get(t.categoryId))) : ''}`;
   const row = (kind, key, label, text, hint) => `<div class="fixrow"><div class="muted small">${label}<br><span dir="auto">${hint}</span></div><div class="row gap"><input dir="auto" data-fix="${kind}" data-key="${esc(key)}" value="${esc(text)}"><button class="btn sm" data-save="1">احفظ</button></div></div>`;
   root.innerHTML = `${top('تصليح الأسماء')}
+  <section class="card"><h2>رجّع الأسماء من ملف</h2>
+    <p class="muted">صدّر من AndroMoney بخيار <b>Mac Numbers</b> (العربي بيظهر فيه سليم) وارفعه هنا. الأسماء بتتطابق مع حركاتك بالرقم المميز، والأرقام في الملف مش بتتغيّر عندك.</p>
+    <label class="btn pri full file"><input type="file" id="restore" accept=".csv,text/csv,text/plain" hidden>اختار ملف CSV</label>
+    <div id="restoreOut"></div></section>
   <p class="muted sub">الأسماء اللي فيها علامة <b>؟</b> الحروف العربي فيها ضاعت في ملف التصدير. اكتب الاسم الصح وهيتصلّح في كل الحركات مرة واحدة. ${cats.length + list.length ? '' : '<br><b>مفيش أسماء مكسورة 🎉</b>'}</p>
   ${cats.length ? `<section class="card"><h2>البنود</h2>${cats.map((c) => row('cat', c.id, `${used(c.id)} حركة`, c.name, '')).join('')}</section>` : ''}
   ${list.length ? `<section class="card"><h2>الملاحظات والأماكن</h2>${list.map((g) => row(g.f, g.f + '|' + g.text, `${g.ids.length} حركة · ${g.f === 'note' ? 'ملاحظة' : 'مكان'}`, g.text, sample(g.sample))).join('')}</section>` : ''}`;
+  root.querySelector('#restore').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const out = root.querySelector('#restoreOut');
+    try {
+      const imp = parseAndroMoney(decodeText(await f.arrayBuffer()));
+      const plan = planRestore(imp.txns);
+      const n = plan.length;
+      out.innerHTML = n ? `<p class="center"><b>هيتصلّح ${plan.notes} ملاحظة/مكان و ${plan.cats} بند</b></p><button class="btn pri full" id="applyRestore">صلّحهم</button>` : '<p class="muted center">مفيش حاجة محتاجة تتصلّح من الملف ده.</p>';
+      out.querySelector('#applyRestore')?.addEventListener('click', async (ev) => {
+        ev.target.disabled = true;
+        await D.putMany(plan);
+        toast('اتصلّحت الأسماء ✅'); fixNamesView(root);
+      });
+    } catch (err) { out.innerHTML = `<p class="bad center">${esc(err.message)}</p>`; }
+  };
   root.querySelectorAll('[data-save]').forEach((b) => (b.onclick = async () => {
     const inp = b.parentElement.querySelector('input');
     const val = inp.value.trim();
@@ -400,4 +438,44 @@ export function fixNamesView(root) {
     }
     toast('اتصلّح ✅');
   }));
+}
+
+// Works out which notes, places and category names to correct from a clean export, matching by the transaction's own id.
+function planRestore(fileTxns) {
+  const byId = new Map(fileTxns.filter((t) => t.importId).map((t) => [t.importId, t]));
+  const bad = (x) => typeof x === 'string' && x.includes('?');
+  const changed = new Map();
+  const put = (o) => changed.set(o.id, { ...(changed.get(o.id) || o), ...o });
+  let notes = 0;
+  const mine = D.txns().filter((t) => !t.deleted && byId.has(t.importId));
+  for (const t of mine) {
+    const f = byId.get(t.importId), patch = {};
+    if (bad(t.note) && f.note && f.note !== t.note) patch.note = f.note;
+    if (bad(t.place) && f.place && f.place !== t.place) patch.place = f.place;
+    if (Object.keys(patch).length) { put({ ...t, ...patch }); notes++; }
+  }
+  // categories: take the clean name from the file's transactions that use them
+  const cats = D.categories();
+  const mainFix = new Map();
+  let nc = 0;
+  for (const c of cats.filter((x) => bad(x.name) && D.splitCat(x.name)[1] !== undefined)) {
+    const names = new Set(mine.filter((t) => t.categoryId === c.id).map((t) => byId.get(t.importId).catName).filter(Boolean));
+    if (names.size !== 1) continue;
+    const name = [...names][0];
+    if (bad(name) || name === c.name) continue;
+    const twin = cats.find((x) => x.id !== c.id && x.kind === c.kind && x.name === name);
+    if (twin) mine.filter((t) => t.categoryId === c.id).forEach((t) => put({ ...(changed.get(t.id) || t), categoryId: twin.id }));
+    else put({ ...c, name });
+    const [om] = D.splitCat(c.name), [nm] = D.splitCat(name);
+    if (om !== nm) mainFix.set(c.kind + '|' + om, nm);
+    nc++;
+  }
+  for (const [k, nm] of mainFix) {
+    const [kind, om] = k.split('|');
+    const parent = cats.find((x) => x.kind === kind && x.name === om);
+    if (parent && !cats.some((x) => x.kind === kind && x.name === nm)) put({ ...parent, name: nm });
+  }
+  const list = [...changed.values()];
+  list.notes = notes; list.cats = nc;
+  return list;
 }

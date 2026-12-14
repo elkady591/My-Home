@@ -1,6 +1,7 @@
 // Bump on every release (patch for fixes, minor for new features) and add a line to the log below.
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 export const CHANGELOG = [
+  ['1.6.0', 'استرجاع الأسماء العربي من ملف Mac Numbers + قراءة الصيغة دي في الاستيراد'],
   ['1.5.0', 'ترتيب الحسابات بالسحب (☰) + ترتيب أ←ي'],
   ['1.4.0', 'أداة تصليح الأسماء (؟) + اختيار تفصيل/مجمّع للبنود + أيقونات أدق + شيل تكرار الاسم'],
   ['1.3.0', 'صوت واهتزاز خفيف مع كل زرار في الحاسبة'],
