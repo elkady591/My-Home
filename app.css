@@ -488,3 +488,7 @@ svg.g { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 button.bar, button.lg { all: unset; box-sizing: border-box; cursor: pointer; }
 button.bar { display: block; width: 100%; padding: 6px 0; } button.bar .bl { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 14px; }
 button.lg { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 0; font-size: 14px; } button.lg span { flex: 1; text-align: right; }
+
+.trend { margin: 10px 0 12px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.trend .ch { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.tr12 { gap: 2px; } .tr12 .mpair { height: 80px; } .tr12 .mpair i { max-width: 14px; } .xs { font-size: 9px; }

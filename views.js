@@ -69,6 +69,38 @@ function onPress(el, tap, hold) {
   el.onclick = () => { if (held) { held = false; return; } tap(); };
 }
 
+
+// ---- how one item (a category, place, person, account...) moved over the last 12 months ----
+const mainOfTxn = (t) => { const c = catOf(t.categoryId); return c ? D.splitCat(D.catName(c))[0] : ''; };
+const nameOfTxn = (t) => (t.note || t.place || D.catName(catOf(t.categoryId)) || '').trim().toLowerCase();
+function trendMatcher(spec) {
+  const i = spec.indexOf(':'), kind = spec.slice(0, i), key = spec.slice(i + 1);
+  if (kind === 'main') return (t) => mainOfTxn(t) === key;
+  if (kind === 'cat') return (t) => (t.categoryId || '') === key;
+  if (kind === 'place') return (t) => (t.place || '') === key;
+  if (kind === 'person') return (t) => (t.personId || '') === key;
+  if (kind === 'account') return (t) => (t.accountId || '') === key;
+  if (kind === 'name') return (t) => nameOfTxn(t) === key;
+  return null;
+}
+function trendChart(spec) {
+  const match = spec && trendMatcher(spec);
+  if (!match) return '';
+  const now = new Date();
+  const rows = [];
+  for (let i = 11; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); rows.push({ key: D.iso(d).slice(0, 7), label: d.toLocaleDateString('ar-EG', { month: 'short' }), v: 0, now: i === 0 }); }
+  const by = new Map(rows.map((r) => [r.key, r]));
+  for (const t of D.txns()) { if (t.kind !== 'expense' || t.deleted || !match(t)) continue; const r = by.get(t.date.slice(0, 7)); if (r) r.v += +t.amount || 0; }
+  const done = rows.filter((r) => !r.now && r.v > 0);
+  const avg = done.length ? D.sum(done.map((r) => r.v)) / done.length : 0;
+  const max = Math.max(1, ...rows.map((r) => r.v));
+  const top = rows.reduce((a, r) => (r.v > a.v ? r : a), rows[0]);
+  if (!rows.some((r) => r.v)) return '';
+  return `<div class="trend"><div class="ch"><b>تطوّره عبر الشهور</b><small class="muted">متوسط الشهر <span class="num">${money(avg, { dec: 0 })}</span></small></div>
+    <div class="mbars tr12">${rows.map((r) => `<div class="mcol"><div class="mpair"><i class="${r.now ? 'soft' : 'exp'}" style="height:${Math.max(r.v ? 3 : 1, (r.v / max) * 100)}%"></i></div><b class="num xs">${r.v ? short(r.v) : ''}</b><span class="muted xs">${r.label}</span></div>`).join('')}</div>
+    <p class="muted small center">أعلى شهر: <b>${top.label}</b> · <span class="num">${money(top.v, { dec: 0 })}</span> ${CUR}${rows[11].v ? ' · الشهر الحالي لسه ماخلصش' : ''}</p></div>`;
+}
+
 // a tapped category block: ask for the full list or the totals per sub-category
 function bindTiles(root) {
   root.querySelectorAll('[data-ids]').forEach((b) => (b.onclick = async (e) => {
@@ -76,27 +108,28 @@ function bindTiles(root) {
     const list = b.dataset.ids.split(',').map((id) => D.get(id)).filter((t) => t && !t.deleted).sort((x, y) => y.date.localeCompare(x.date) || (y.createdAt || 0) - (x.createdAt || 0));
     const label = b.dataset.label;
     const how = await chooseSheet(label, 'عايز تشوف المصاريف إزاي؟', [{ label: '🧾 بالتفصيل (كل حركة)', value: 'detail', cls: 'pri' }, { label: '📊 مجمّعة (حسب البند الفرعي)', value: 'group' }]);
-    if (how === 'detail') showSpendDetail(label, list, true);
-    else if (how === 'group') showSpendGroups(label, list);
+    const trend = b.dataset.trend || '';
+    if (how === 'detail') showSpendDetail(label, list, true, null, trend);
+    else if (how === 'group') showSpendGroups(label, list, trend);
   }));
 }
 const spendTotal = (list) => `<div class="total">الإجمالي <b class="num">${money(D.sum(list.map((t) => t.amount)), { dec: 0 })} ${CUR}</b> · ${list.length} حركة</div>`;
-function showSpendDetail(label, list, short, back) {
-  openSheet(`<div class="ch"><h3>${esc(label)}</h3>${back ? '<button class="btn sm" id="bk">رجوع</button>' : ''}</div>${spendTotal(list)}
+function showSpendDetail(label, list, short, back, trend = '') {
+  openSheet(`<div class="ch"><h3>${esc(label)}</h3>${back ? '<button class="btn sm" id="bk">رجوع</button>' : ''}</div>${spendTotal(list)}${trendChart(trend)}
     <div class="list">${list.map((t) => txnRow(t, short)).join('') || '<p class="empty">—</p>'}</div>`, (s) => {
     s.querySelectorAll('[data-txn]').forEach((x) => (x.onclick = () => F.txnSheet(D.get(x.dataset.txn))));
     if (back) s.querySelector('#bk').onclick = back;
   });
 }
-function showSpendGroups(label, list) {
+function showSpendGroups(label, list, trend = '') {
   const m = new Map();
   for (const t of list) { const k = t.categoryId || ''; (m.get(k) || m.set(k, []).get(k)).push(t); }
   const total = D.sum(list.map((t) => t.amount));
   const groups = [...m.entries()].map(([k, l]) => ({ k, l, v: D.sum(l.map((t) => t.amount)), c: catOf(k) })).sort((a, b) => b.v - a.v);
   const nameOf = (g) => (g.c ? D.splitCat(D.catName(g.c))[1] || D.catName(g.c) : 'من غير تصنيف');
-  openSheet(`<div class="ch"><h3>${esc(label)}</h3></div>${spendTotal(list)}
+  openSheet(`<div class="ch"><h3>${esc(label)}</h3></div>${spendTotal(list)}${trendChart(trend)}
     <div class="list">${groups.map((g, i) => `<button class="item" data-g="${i}"><span class="ic ${g.c ? tone(g.c) : ''}">${g.c ? glyph(g.c) : mark('📦', 'box')}</span><span class="grow"><span class="t">${esc(nameOf(g))}</span><span class="s">${g.l.length} حركة · ${total ? Math.round((g.v / total) * 100) : 0}%</span></span><span class="num out">−${money(g.v, { dec: 0 })}</span></button>`).join('')}</div>`, (s) => {
-    s.querySelectorAll('[data-g]').forEach((x) => (x.onclick = () => { const g = groups[+x.dataset.g]; showSpendDetail(nameOf(g), g.l, true, () => showSpendGroups(label, list)); }));
+    s.querySelectorAll('[data-g]').forEach((x) => (x.onclick = () => { const g = groups[+x.dataset.g]; showSpendDetail(nameOf(g), g.l, true, () => showSpendGroups(label, list, trend), g.k ? 'cat:' + g.k : ''); }));
   });
 }
 
@@ -483,11 +516,11 @@ function summaryCards(E, I, from, to) {
 function donutCard(rows, total) {
   if (!total) return '';
   const COLORS = ['#0b5d4f', '#f2a93b', '#e2643c', '#2d7fd3', '#b4547a', '#7fb69e', '#b9b2a4'];
-  const slices = rows.length <= 6 ? rows : [...rows.slice(0, 5), { k: 'تانية', v: D.sum(rows.slice(5).map((r) => r.v)), ids: rows.slice(5).flatMap((r) => r.ids) }];
+  const slices = rows.length <= 6 ? rows : [...rows.slice(0, 5), { k: 'تانية', rest: true, v: D.sum(rows.slice(5).map((r) => r.v)), ids: rows.slice(5).flatMap((r) => r.ids) }];
   let at = 0;
   const parts = slices.map((r, i) => `${COLORS[i]} ${(at / total) * 100}% ${((at += r.v) / total) * 100}%`);
   return `<section class="card donutbox"><div class="donut" style="background:conic-gradient(${parts.join(',')})"><div><span>صرف الفترة</span><b class="num">${money(total, { dec: 0 })}</b></div></div>
-    <div class="legend">${slices.map((r, i) => `<button type="button" class="lg" data-ids="${r.ids.join(',')}" data-label="${esc(r.k || 'من غير تصنيف')}"><i style="background:${COLORS[i]}"></i><span>${esc(r.k || 'من غير تصنيف')}</span><b class="num">${money(r.v, { dec: 0 })}</b></button>`).join('')}</div></section>`;
+    <div class="legend">${slices.map((r, i) => `<button type="button" class="lg" data-ids="${r.ids.join(',')}" data-label="${esc(r.k || 'من غير تصنيف')}" ${r.rest ? '' : `data-trend="${esc('main:' + r.k)}"`}><i style="background:${COLORS[i]}"></i><span>${esc(r.k || 'من غير تصنيف')}</span><b class="num">${money(r.v, { dec: 0 })}</b></button>`).join('')}</div></section>`;
 }
 
 function dayCharts(exp, from, to) {
@@ -525,7 +558,7 @@ function recurringCard(exp) {
   }
   const rows = [...m.values()].filter((r) => r.n >= 3).sort((a, b) => b.v - a.v).slice(0, 8);
   if (!rows.length) return '';
-  return `<section class="card"><div class="ch"><h2>مصاريف بتتكرر</h2><small class="muted">3 مرات أو أكتر</small></div>${rows.map((r) => `<button type="button" class="item" data-ids="${r.ids.join(',')}" data-label="${esc(r.name)}"><span class="grow"><span class="t">${esc(r.name)}</span><span class="s">${r.n} مرة · متوسط ${money(r.v / r.n, { dec: 0 })}</span></span><span class="num out">−${money(r.v, { dec: 0 })}</span></button>`).join('')}</section>`;
+  return `<section class="card"><div class="ch"><h2>مصاريف بتتكرر</h2><small class="muted">3 مرات أو أكتر</small></div>${rows.map((r) => `<button type="button" class="item" data-ids="${r.ids.join(',')}" data-label="${esc(r.name)}" data-trend="${esc('name:' + r.name.toLowerCase())}"><span class="grow"><span class="t">${esc(r.name)}</span><span class="s">${r.n} مرة · متوسط ${money(r.v / r.n, { dec: 0 })}</span></span><span class="num out">−${money(r.v, { dec: 0 })}</span></button>`).join('')}</section>`;
 }
 
 const rpFilter = { period: 'month', from: '', to: '', person: '', account: '', category: '', place: '', q: '', kind: 'expense' };
@@ -550,7 +583,7 @@ export function report(root) {
     for (const t of exp) { const k = key(t) || ''; const r = m.get(k) || { k, v: 0, ids: [] }; r.v += +t.amount || 0; r.ids.push(t.id); m.set(k, r); }
     return [...m.values()].sort((a, b) => b.v - a.v);
   };
-  const group = (key, label) => groupRows(key).map((r) => `<button type="button" class="bar" data-ids="${r.ids.join(',')}" data-label="${esc(plainText(label(r.k)))}"><div class="bl"><span>${label(r.k)}</span><span class="num">${money(r.v, { dec: 0 })} <small class="muted">${E ? Math.round((r.v / E) * 100) : 0}%</small></span></div><div class="track"><i style="width:${E ? (r.v / E) * 100 : 0}%"></i></div></button>`).join('') || '<p class="empty">—</p>';
+  const group = (key, label, kind) => groupRows(key).map((r) => `<button type="button" class="bar" data-ids="${r.ids.join(',')}" data-label="${esc(plainText(label(r.k)))}" data-trend="${esc(kind + ':' + r.k)}"><div class="bl"><span>${label(r.k)}</span><span class="num">${money(r.v, { dec: 0 })} <small class="muted">${E ? Math.round((r.v / E) * 100) : 0}%</small></span></div><div class="track"><i style="width:${E ? (r.v / E) * 100 : 0}%"></i></div></button>`).join('') || '<p class="empty">—</p>';
   const days = from && to ? D.daysBetween(D.parseISO(from), D.parseISO(to < D.today() ? to : D.today())) + 1 : null;
   const delta = prevE != null && prevE > 0 ? Math.round(((E - prevE) / prevE) * 100) : null;
   root.innerHTML = `
@@ -569,11 +602,11 @@ export function report(root) {
   ${summaryCards(E, I, from, to)}
   ${theme === 'circles' ? '' : reportBlock(exp)}
   ${donutCard(groupRows(mainOf), E)}
-  <section class="card"><div class="ch"><h2>حسب البند</h2><small class="muted">دوس على بند تشوف تفاصيله</small></div>${group(mainOf, (k) => esc(k || 'من غير تصنيف'))}</section>
+  <section class="card"><div class="ch"><h2>حسب البند</h2><small class="muted">دوس على بند تشوف تفاصيله</small></div>${group(mainOf, (k) => esc(k || 'من غير تصنيف'), 'main')}</section>
   ${dayCharts(exp, from, to)}
-  <section class="card"><div class="ch"><h2>حسب المكان</h2></div>${group((t) => t.place, (k) => (k ? '📍 ' + esc(k) : 'من غير مكان'))}</section>
-  <section class="card"><div class="ch"><h2>حسب مين</h2></div>${group((t) => t.personId, (k) => esc(D.personName(k)))}</section>
-  <section class="card"><div class="ch"><h2>حسب الحساب</h2></div>${group((t) => t.accountId, (k) => accName(k))}</section>
+  <section class="card"><div class="ch"><h2>حسب المكان</h2></div>${group((t) => t.place, (k) => (k ? '📍 ' + esc(k) : 'من غير مكان'), 'place')}</section>
+  <section class="card"><div class="ch"><h2>حسب مين</h2></div>${group((t) => t.personId, (k) => esc(D.personName(k)), 'person')}</section>
+  <section class="card"><div class="ch"><h2>حسب الحساب</h2></div>${group((t) => t.accountId, (k) => accName(k), 'account')}</section>
   ${recurringCard(exp)}
   <section class="card"><div class="ch"><h2>أكبر 10 مصاريف</h2></div>${[...exp].sort((a, b) => b.amount - a.amount).slice(0, 10).map(txnRow).join('') || '<p class="empty">—</p>'}</section>`;
   bindFilters(root, f, () => report(root));
