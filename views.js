@@ -3,7 +3,7 @@ import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, c
 import * as F from './forms.js';
 import { VERSION } from './version.js';
 import { locale, word } from './i18n.js';
-import { glyph, glyphFor, tone, mark, badge, homeBlock, reportBlock } from './theme.js';
+import { glyph, glyphFor, tone, mark, badge, homeBlock, reportBlock, theme } from './theme.js';
 
 const catOf = (id) => D.get(id);
 const catLabel = (id) => { const c = catOf(id); return c ? `${glyph(c)} ${esc(D.catName(c))}` : `${mark('📦', 'box')} من غير تصنيف`; };
@@ -71,7 +71,7 @@ function onPress(el, tap, hold) {
 
 // a tapped category block: ask for the full list or the totals per sub-category
 function bindTiles(root) {
-  root.querySelectorAll('.blk[data-ids]').forEach((b) => (b.onclick = async (e) => {
+  root.querySelectorAll('[data-ids]').forEach((b) => (b.onclick = async (e) => {
     e.preventDefault();
     const list = b.dataset.ids.split(',').map((id) => D.get(id)).filter((t) => t && !t.deleted).sort((x, y) => y.date.localeCompare(x.date) || (y.createdAt || 0) - (x.createdAt || 0));
     const label = b.dataset.label;
@@ -448,6 +448,86 @@ export function more(root) {
 }
 
 // ================= REPORT =================
+
+// ---- report blocks ----
+const short = (v) => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(Math.round(v)));
+const WEEKDAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+
+function monthlyChart(f) {
+  const all = filterTxns({ ...f, period: 'all', kind: '' });
+  const now = new Date();
+  const rows = [];
+  for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); rows.push({ key: D.iso(d).slice(0, 7), label: d.toLocaleDateString('ar-EG', { month: 'short' }), I: 0, E: 0 }); }
+  const by = new Map(rows.map((r) => [r.key, r]));
+  for (const t of all) { const r = by.get(t.date.slice(0, 7)); if (!r) continue; if (t.kind === 'expense') r.E += +t.amount || 0; else if (t.kind === 'income') r.I += +t.amount || 0; }
+  const max = Math.max(1, ...rows.flatMap((r) => [r.I, r.E]));
+  return `<section class="card"><div class="ch"><h2>شهر بشهر</h2><small class="muted">آخر 6 شهور</small></div>
+    <div class="mbars">${rows.map((r) => `<div class="mcol"><div class="mpair"><i class="inc" style="height:${(r.I / max) * 100}%"></i><i class="exp" style="height:${(r.E / max) * 100}%"></i></div><b class="num small">${short(r.E)}</b><span class="muted small">${r.label}</span><span class="num small ${r.I - r.E < 0 ? 'out' : 'in'}">${r.I || r.E ? (r.I - r.E < 0 ? '-' : '+') + short(Math.abs(r.I - r.E)) : ''}</span></div>`).join('')}</div>
+    <div class="legend2"><span><i class="inc"></i>دخل</span><span><i class="exp"></i>مصروف</span><span class="muted">تحت الشهر: الفرق</span></div></section>`;
+}
+
+function summaryCards(E, I, from, to) {
+  const td = D.today();
+  const last = to && to < td ? to : td;
+  const days = from ? Math.max(1, D.daysBetween(D.parseISO(from), D.parseISO(last)) + 1) : 0;
+  const cell = (l, v) => `<div><span>${l}</span><b class="num">${v}</b></div>`;
+  const rate = I > 0 ? Math.round(((I - E) / I) * 100) : null;
+  const cells = [cell('نسبة التوفير', rate == null ? '—' : rate + '%')];
+  if (days) {
+    cells.push(cell('متوسط اليوم', money(E / days, { dec: 0 })), cell('متوسط الأسبوع', money((E / days) * 7, { dec: 0 })), cell('متوسط الشهر', money((E / days) * 30.4, { dec: 0 })));
+    if (to && to >= td && from <= td) cells.push(cell('توقّع آخر الفترة', money((E / days) * (D.daysBetween(D.parseISO(from), D.parseISO(to)) + 1), { dec: 0 })));
+  }
+  return `<section class="card"><div class="ch"><h2>ملخص</h2></div><div class="sumgrid">${cells.join('')}</div></section>`;
+}
+
+function donutCard(rows, total) {
+  if (!total) return '';
+  const COLORS = ['#0b5d4f', '#f2a93b', '#e2643c', '#2d7fd3', '#b4547a', '#7fb69e', '#b9b2a4'];
+  const slices = rows.length <= 6 ? rows : [...rows.slice(0, 5), { k: 'تانية', v: D.sum(rows.slice(5).map((r) => r.v)), ids: rows.slice(5).flatMap((r) => r.ids) }];
+  let at = 0;
+  const parts = slices.map((r, i) => `${COLORS[i]} ${(at / total) * 100}% ${((at += r.v) / total) * 100}%`);
+  return `<section class="card donutbox"><div class="donut" style="background:conic-gradient(${parts.join(',')})"><div><span>صرف الفترة</span><b class="num">${money(total, { dec: 0 })}</b></div></div>
+    <div class="legend">${slices.map((r, i) => `<button type="button" class="lg" data-ids="${r.ids.join(',')}" data-label="${esc(r.k || 'من غير تصنيف')}"><i style="background:${COLORS[i]}"></i><span>${esc(r.k || 'من غير تصنيف')}</span><b class="num">${money(r.v, { dec: 0 })}</b></button>`).join('')}</div></section>`;
+}
+
+function dayCharts(exp, from, to) {
+  if (!from) return '';
+  const td = D.today();
+  const last = to && to < td ? to : td;
+  const n = D.daysBetween(D.parseISO(from), D.parseISO(last)) + 1;
+  if (n < 2 || n > 92) return '';
+  const per = new Array(n).fill(0);
+  for (const t of exp) { const i = D.daysBetween(D.parseISO(from), D.parseISO(t.date)); if (i >= 0 && i < n) per[i] += +t.amount || 0; }
+  const max = Math.max(1, ...per);
+  const top = per.indexOf(Math.max(...per));
+  const dayOf = (i) => D.iso(D.addDays(D.parseISO(from), i));
+  const wdSum = new Array(7).fill(0), wdCnt = new Array(7).fill(0);
+  per.forEach((v, i) => { const w = D.parseISO(dayOf(i)).getDay(); wdSum[w] += v; wdCnt[w]++; });
+  const wdAvg = wdSum.map((v, w) => (wdCnt[w] ? v / wdCnt[w] : 0));
+  const wmax = Math.max(1, ...wdAvg), wtop = wdAvg.indexOf(Math.max(...wdAvg));
+  const order = [6, 0, 1, 2, 3, 4, 5];
+  return `<section class="card"><div class="ch"><h2>مصروف كل يوم</h2></div>
+    <div class="dbars">${per.map((v, i) => `<i class="${i === top ? 'hi' : ''}" style="height:${Math.max(2, (v / max) * 100)}%"></i>`).join('')}</div>
+    <p class="muted small center">أكتر يوم صرفتوا فيه: <b>${fmtDay(dayOf(top))}</b> · <span class="num">${money(per[top], { dec: 0 })}</span> ${CUR}</p></section>
+  <section class="card"><div class="ch"><h2>أيام الأسبوع</h2><small class="muted">متوسط المصروف</small></div>
+    <div class="wbars">${order.map((w) => `<div class="mcol"><div class="mpair"><i class="${w === wtop ? 'exp' : 'soft'}" style="height:${Math.max(2, (wdAvg[w] / wmax) * 100)}%"></i></div><b class="num small">${short(wdAvg[w])}</b><span class="muted small">${WEEKDAYS[w]}</span></div>`).join('')}</div>
+    <p class="muted small center">أكتر يوم في الأسبوع بتصرفوا فيه: <b>${WEEKDAYS[wtop]}</b></p></section>`;
+}
+
+function recurringCard(exp) {
+  const m = new Map();
+  for (const t of exp) {
+    const name = (t.note || t.place || D.catName(catOf(t.categoryId)) || '').trim();
+    if (!name) continue;
+    const k = name.toLowerCase();
+    const r = m.get(k) || { name, n: 0, v: 0, ids: [] };
+    r.n++; r.v += +t.amount || 0; r.ids.push(t.id); m.set(k, r);
+  }
+  const rows = [...m.values()].filter((r) => r.n >= 3).sort((a, b) => b.v - a.v).slice(0, 8);
+  if (!rows.length) return '';
+  return `<section class="card"><div class="ch"><h2>مصاريف بتتكرر</h2><small class="muted">3 مرات أو أكتر</small></div>${rows.map((r) => `<button type="button" class="item" data-ids="${r.ids.join(',')}" data-label="${esc(r.name)}"><span class="grow"><span class="t">${esc(r.name)}</span><span class="s">${r.n} مرة · متوسط ${money(r.v / r.n, { dec: 0 })}</span></span><span class="num out">−${money(r.v, { dec: 0 })}</span></button>`).join('')}</section>`;
+}
+
 const rpFilter = { period: 'month', from: '', to: '', person: '', account: '', category: '', place: '', q: '', kind: 'expense' };
 export function report(root) {
   const f = rpFilter;
@@ -463,12 +543,14 @@ export function report(root) {
     const pTo = D.iso(D.addDays(D.parseISO(from), -1)), pFrom = D.iso(D.addDays(D.parseISO(from), -len));
     prevE = D.sum(filterTxns({ ...f, kind: 'expense', period: 'custom', from: pFrom, to: pTo }).map((t) => t.amount));
   }
-  const group = (key, label) => {
+  const mainOf = (t) => { const c = catOf(t.categoryId); return c ? D.splitCat(D.catName(c))[0] : ''; };
+  const plainText = (h) => String(h).replace(/<[^>]*>/g, '');
+  const groupRows = (key) => {
     const m = new Map();
-    for (const t of exp) { const k = key(t) || ''; m.set(k, (m.get(k) || 0) + (+t.amount || 0)); }
-    const rows = [...m.entries()].sort((a, b) => b[1] - a[1]);
-    return rows.map(([k, v]) => `<div class="bar"><div class="bl"><span>${label(k)}</span><span class="num">${money(v, { dec: 0 })} <small class="muted">${E ? Math.round((v / E) * 100) : 0}%</small></span></div><div class="track"><i style="width:${E ? (v / E) * 100 : 0}%"></i></div></div>`).join('') || '<p class="empty">—</p>';
+    for (const t of exp) { const k = key(t) || ''; const r = m.get(k) || { k, v: 0, ids: [] }; r.v += +t.amount || 0; r.ids.push(t.id); m.set(k, r); }
+    return [...m.values()].sort((a, b) => b.v - a.v);
   };
+  const group = (key, label) => groupRows(key).map((r) => `<button type="button" class="bar" data-ids="${r.ids.join(',')}" data-label="${esc(plainText(label(r.k)))}"><div class="bl"><span>${label(r.k)}</span><span class="num">${money(r.v, { dec: 0 })} <small class="muted">${E ? Math.round((r.v / E) * 100) : 0}%</small></span></div><div class="track"><i style="width:${E ? (r.v / E) * 100 : 0}%"></i></div></button>`).join('') || '<p class="empty">—</p>';
   const days = from && to ? D.daysBetween(D.parseISO(from), D.parseISO(to < D.today() ? to : D.today())) + 1 : null;
   const delta = prevE != null && prevE > 0 ? Math.round(((E - prevE) / prevE) * 100) : null;
   root.innerHTML = `
@@ -483,11 +565,16 @@ export function report(root) {
     ${from ? `<p class="muted2 center">${fmtDay(from)} – ${fmtDay(to || D.today())}${days > 0 ? ` · متوسط اليوم ${money(E / days, { dec: 0 })}` : ''}</p>` : ''}
     ${delta != null ? `<p class="muted2 center">${delta > 0 ? `صرفتوا ${delta}% أكتر من الفترة اللي قبلها` : delta < 0 ? `صرفتوا ${-delta}% أقل من الفترة اللي قبلها 👏` : 'نفس الفترة اللي قبلها'} (${money(prevE, { dec: 0 })})</p>` : ''}
   </section>
-  ${reportBlock(exp)}
-  <section class="card"><div class="ch"><h2>حسب البند</h2></div>${group((t) => t.categoryId, (k) => catLabel(k))}</section>
+  ${monthlyChart(f)}
+  ${summaryCards(E, I, from, to)}
+  ${theme === 'circles' ? '' : reportBlock(exp)}
+  ${donutCard(groupRows(mainOf), E)}
+  <section class="card"><div class="ch"><h2>حسب البند</h2><small class="muted">دوس على بند تشوف تفاصيله</small></div>${group(mainOf, (k) => esc(k || 'من غير تصنيف'))}</section>
+  ${dayCharts(exp, from, to)}
   <section class="card"><div class="ch"><h2>حسب المكان</h2></div>${group((t) => t.place, (k) => (k ? '📍 ' + esc(k) : 'من غير مكان'))}</section>
   <section class="card"><div class="ch"><h2>حسب مين</h2></div>${group((t) => t.personId, (k) => esc(D.personName(k)))}</section>
   <section class="card"><div class="ch"><h2>حسب الحساب</h2></div>${group((t) => t.accountId, (k) => accName(k))}</section>
+  ${recurringCard(exp)}
   <section class="card"><div class="ch"><h2>أكبر 10 مصاريف</h2></div>${[...exp].sort((a, b) => b.amount - a.amount).slice(0, 10).map(txnRow).join('') || '<p class="empty">—</p>'}</section>`;
   bindFilters(root, f, () => report(root));
   bindLists(root);
