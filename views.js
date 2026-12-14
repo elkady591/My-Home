@@ -289,7 +289,7 @@ function accountDetail(a) {
 }
 
 // ================= TRANSACTIONS =================
-export const txFilter = { period: 'cycle', from: '', to: '', kind: '', person: '', account: '', category: '', place: '', project: '', q: '' };
+export const txFilter = { period: 'cycle', from: '', to: '', kind: '', person: '', account: '', category: '', subcat: '', place: '', project: '', q: '' };
 
 export function periodRange(p, from, to) {
   const now = new Date();
@@ -308,6 +308,16 @@ export function periodRange(p, from, to) {
 }
 export const PERIODS = { cycle: 'الدورة دي (من القبض للقبض)', prevcycle: 'الدورة اللي فاتت', month: 'الشهر ده', prevmonth: 'الشهر اللي فات', '3m': 'آخر 3 شهور', year: 'السنة دي', all: 'كل الوقت', custom: 'فترة مخصصة' };
 
+// main category (+ optional sub): no sub picked = everything under the main
+function catMatch(t, f) {
+  if (!f.category) return true;
+  const c = catOf(t.categoryId);
+  if (f.category === '-') return !c;
+  if (!c) return false;
+  const [m, sb] = D.splitCat(D.catName(c));
+  return m === f.category && (!f.subcat || sb === f.subcat);
+}
+
 export function filterTxns(f) {
   const [from, to] = periodRange(f.period, f.from, f.to);
   const q = (f.q || '').toLowerCase();
@@ -315,7 +325,7 @@ export function filterTxns(f) {
     && (!f.kind || t.kind === f.kind)
     && (!f.person || t.personId === f.person)
     && (!f.account || t.accountId === f.account || t.toAccountId === f.account)
-    && (!f.category || (t.categoryId || '') === (f.category === '-' ? '' : f.category))
+    && catMatch(t, f)
     && (!f.place || t.place === f.place)
     && (!f.project || t.project === f.project)
     && (!q || [t.note, t.place, t.project, catOf(t.categoryId)?.name, D.catName(catOf(t.categoryId)), D.get(t.accountId)?.name, D.get(t.toAccountId)?.name, D.personName(t.personId), String(t.amount)]
@@ -334,7 +344,12 @@ function filterBar(f, { kinds = true } = {}) {
       ${kinds ? `<select name="kind">${opt('', 'كل الأنواع', f.kind)}${opt('expense', 'مصاريف', f.kind)}${opt('income', 'دخل', f.kind)}${opt('transfer', 'تحويلات', f.kind)}</select>` : ''}
       <select name="person">${opt('', 'الكل (مين)', f.person)}${D.people().map((p) => opt(p.id, esc(p.name), f.person)).join('')}${opt('both', 'الاتنين', f.person)}</select>
       <select name="account">${opt('', 'كل الحسابات', f.account)}${D.accounts().map((a) => opt(a.id, esc(a.name), f.account)).join('')}</select>
-      <select name="category">${opt('', 'كل البنود', f.category)}${D.categories().map((c) => opt(c.id, `${c.icon || ''} ${esc(D.catName(c))}`, f.category)).join('')}${opt('-', 'من غير تصنيف', f.category)}</select>
+      ${(() => {
+        const mains = [...new Set(D.categories().map((c) => D.splitCat(D.catName(c))[0]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+        const subs = f.category && f.category !== '-' ? [...new Set(D.categories().filter((c) => D.splitCat(D.catName(c))[0] === f.category).map((c) => D.splitCat(D.catName(c))[1]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar')) : [];
+        return `<select name="category">${opt('', 'كل البنود 🗂️', f.category)}${mains.map((m) => opt(m, esc(m), f.category)).join('')}${opt('-', 'من غير تصنيف', f.category)}</select>
+      <select name="subcat" ${subs.length ? '' : 'disabled'}>${opt('', subs.length ? 'كل الفرعي 🧩' : 'من غير فرعي', f.subcat)}${subs.map((m) => opt(m, esc(m), f.subcat)).join('')}</select>`;
+      })()}
       <select name="place">${opt('', 'كل الأماكن', f.place)}${D.knownPlaces().map((p) => opt(p, esc(p), f.place)).join('')}</select>
       <select name="project">${opt('', 'كل المشاريع', f.project)}${projects.map((p) => opt(p, esc(p), f.project)).join('')}</select>
     </div></details>
@@ -345,6 +360,7 @@ function bindFilters(root, f, rerender) {
   root.querySelectorAll('.filters [name]').forEach((el) => {
     el.addEventListener(el.name === 'q' ? 'input' : 'change', () => {
       f[el.name] = el.value;
+      if (el.name === 'category') f.subcat = '';
       rerender();
       // the page is rebuilt on every letter, so give the search box the cursor back
       if (el.name === 'q') { const q = root.querySelector('.filters [name=q]'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
@@ -562,7 +578,7 @@ function recurringCard(exp) {
   return `<section class="card"><div class="ch"><h2>مصاريف بتتكرر</h2><small class="muted">3 مرات أو أكتر</small></div>${rows.map((r) => `<button type="button" class="item" data-ids="${r.ids.join(',')}" data-label="${esc(r.name)}" data-trend="${esc('name:' + r.name.toLowerCase())}"><span class="grow"><span class="t">${esc(r.name)}</span><span class="s">${r.n} مرة · متوسط ${money(r.v / r.n, { dec: 0 })}</span></span><span class="num out">−${money(r.v, { dec: 0 })}</span></button>`).join('')}</section>`;
 }
 
-const rpFilter = { period: 'month', from: '', to: '', person: '', account: '', category: '', place: '', q: '', kind: 'expense' };
+const rpFilter = { period: 'month', from: '', to: '', person: '', account: '', category: '', subcat: '', place: '', q: '', kind: 'expense' };
 export function report(root) {
   const f = rpFilter;
   const [from, to] = periodRange(f.period, f.from, f.to);
