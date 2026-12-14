@@ -44,12 +44,15 @@ export function decodeText(buf) {
   // "Mac Numbers" export: characters under U+0100 are one byte, every other one is two bytes (big endian, emoji as surrogate pairs)
   if (b[0] === 0x22 && b[1] === 0xfe && b[2] === 0xff) return decodeMacNumbers(b);
   const text = new TextDecoder('utf-8').decode(new Uint8Array(out));
+  // the same file after Excel opened it as Windows-1252 and saved it again as CSV UTF-8: undo that, then read it as above
+  if (/^\ufeff?"þÿ/.test(text)) return decodeMacNumbers(Uint8Array.from(text.replace(/^\ufeff/, ''), (ch) => { const c = ch.charCodeAt(0); return c < 0x100 ? c : CP1252[c] ?? 0x3f; }));
   // an old Arabic (windows-1256) file is mostly unreadable as UTF-8
   const bad = text.split('�').length - 1;
   const good = (text.match(/[^\x00-\x7f�]/g) || []).length;
   return bad > good ? new TextDecoder('windows-1256').decode(buf) : text;
 }
 
+const CP1252 = { 0x20ac: 0x80, 0x201a: 0x82, 0x192: 0x83, 0x201e: 0x84, 0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87, 0x2c6: 0x88, 0x2030: 0x89, 0x160: 0x8a, 0x2039: 0x8b, 0x152: 0x8c, 0x17d: 0x8e, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97, 0x2dc: 0x98, 0x2122: 0x99, 0x161: 0x9a, 0x203a: 0x9b, 0x153: 0x9c, 0x17e: 0x9e, 0x178: 0x9f };
 function decodeMacNumbers(b) {
   const out = [];
   for (let i = 4; i < b.length;) { // skip the odd opening quote, the byte-order mark and one quote
@@ -65,6 +68,17 @@ function decodeMacNumbers(b) {
     else { out.push('\ufffd'); i++; }
   }
   return out.join('').replace(/\ufeff/g, '');
+}
+
+// Tries the usual ways a CSV can be encoded until one of them has the Amount column; if none does, says what the file starts with.
+export function parseAnyEncoding(buf) {
+  const tries = [() => decodeText(buf), () => new TextDecoder('utf-16').decode(buf), () => new TextDecoder('utf-16be').decode(buf), () => new TextDecoder('windows-1256').decode(buf), () => new TextDecoder('utf-8').decode(buf)];
+  let first = null;
+  for (const t of tries) {
+    try { return parseAndroMoney(t()); } catch (err) { first = first || err; if (/فاضي/.test(err.message)) throw err; }
+  }
+  const head = [...new Uint8Array(buf.slice(0, 24))].map((x) => x.toString(16).padStart(2, '0')).join(' ');
+  throw new Error(`${first.message} (أول بايتات الملف: ${head} · الحجم ${buf.byteLength})`);
 }
 
 export function parseAndroMoney(text) {
@@ -153,8 +167,7 @@ export function importView(root) {
     const file = e.target.files[0];
     if (!file) return;
     const buf = await file.arrayBuffer();
-    const text = decodeText(buf);
-    try { imp = parseAndroMoney(text); } catch (err) { root.querySelector('#prev').innerHTML = `<section class="card"><p class="bad">${esc(err.message)}</p></section>`; return; }
+    try { imp = parseAnyEncoding(buf); } catch (err) { root.querySelector('#prev').innerHTML = `<section class="card"><p class="bad">${esc(err.message)}</p></section>`; return; }
     preview(root);
   };
   if (imp) preview(root);
