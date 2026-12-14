@@ -204,7 +204,7 @@ export function home(root) {
   </section>
 
   <section class="card"><div class="ch"><h2>آخر الحركات</h2><a href="#txns">الكل</a></div>
-    ${recent.length ? recent.map(txnRow).join('') : '<p class="empty">لسه مفيش حركات</p>'}
+    ${recent.length ? recent.map((t) => txnRow(t, false, true)).join('') : '<p class="empty">لسه مفيش حركات</p>'}
   </section>`;
   bindLists(root);
   root.querySelectorAll('[data-quick]').forEach((b) => (b.onclick = () => F.txnSheet({}, { kind: 'expense', categoryId: b.dataset.quick })));
