@@ -220,21 +220,27 @@ export function accountSheet(a = {}) {
   openSheet(`
   <form id="acc" data-k="${a.kind}">
     <h3>${isNew ? 'حساب جديد' : 'تعديل الحساب'}</h3>
-    <div class="field"><label>النوع</label><select name="kind">${Object.entries(D.KINDS).map(([k, v]) => `<option value="${k}" ${k === a.kind ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
-    <div class="field"><label>الاسم</label><input name="name" value="${esc(a.name || '')}" placeholder="مثلاً: CIB أو كاش البيت" ${isNew ? 'autofocus' : ''}></div>
-    <div class="field"><label class="bal-l">${balLabel(a.kind, isNew)}</label><div class="amount sm"><input name="bal" inputmode="decimal" value="${isNew ? '' : Math.round(shown * 100) / 100}" placeholder="0"><span>${CUR}</span></div></div>
-    <label class="check"><input type="checkbox" name="minus" ${cur < 0 || (isNew && a.kind === 'credit') ? 'checked' : ''}> الرصيد بالسالب (فلوس علينا)</label>
     <div class="grid2">
+      <div class="field"><label>النوع</label><select name="kind">${Object.entries(D.KINDS).map(([k, v]) => `<option value="${k}" ${k === a.kind ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
+      <div class="field"><label>الاسم</label><input name="name" value="${esc(a.name || '')}" placeholder="مثلاً: CIB أو كاش البيت" ${isNew ? 'autofocus' : ''}></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label class="bal-l">${balLabel(a.kind, isNew)}</label><div class="amount sm"><input name="bal" inputmode="decimal" value="${isNew ? '' : Math.round(shown * 100) / 100}" placeholder="0"><span>${CUR}</span></div></div>
+      <label class="check minus"><input type="checkbox" name="minus" ${cur < 0 || (isNew && a.kind === 'credit') ? 'checked' : ''}> بالسالب (علينا)</label>
+    </div>
+    <div class="grid3 only-credit">
       <div class="field"><label>يوم الفاتورة</label><input name="billDay" type="number" inputmode="numeric" min="1" max="31" value="${a.billDay ?? ''}"></div>
       <div class="field"><label>يوم السداد</label><input name="dueDay" type="number" inputmode="numeric" min="1" max="31" value="${a.dueDay ?? ''}"></div>
+      <div class="field"><label>الحد الائتماني</label><input name="limit" inputmode="decimal" value="${a.limit ?? ''}"></div>
     </div>
-    <div class="field only-credit"><label>الحد الائتماني</label><input name="limit" inputmode="decimal" value="${a.limit ?? ''}"></div>
-    <div class="field"><label>ملاحظات</label><textarea name="notes" rows="3">${esc(a.notes || '')}</textarea></div>
+    <div class="field"><label>ملاحظات</label><textarea name="notes" rows="1">${esc(a.notes || '')}</textarea></div>
     <div class="field"><label>بتاع مين</label>${personChips('owner', a.owner, true, 'مشترك', 'shared')}</div>
-    <label class="check"><input type="checkbox" name="included" ${a.excluded ? '' : 'checked'}> يتحسب في الإجمالي</label>
-    <label class="check"><input type="checkbox" name="inSpend" ${a.inSpend ?? ['cash', 'bank', 'wallet'].includes(a.kind) ? 'checked' : ''}> يتحسب في "تقدروا تصرفوا كام النهارده"</label>
-    ${isNew ? '' : `<label class="check"><input type="checkbox" name="archived" ${a.archived ? 'checked' : ''}> مقفول (يستخبى من القوايم)</label>`}
-    <div class="row gap"><button class="btn pri grow">حفظ</button><button type="button" class="btn" id="cancel">إلغاء</button>${isNew ? '' : '<button type="button" class="btn danger" id="del">مسح</button>'}</div>
+    <div class="checks">
+      <label class="check"><input type="checkbox" name="included" ${a.excluded ? '' : 'checked'}> يتحسب في الإجمالي</label>
+      <label class="check"><input type="checkbox" name="inSpend" ${a.inSpend ?? ['cash', 'bank', 'wallet'].includes(a.kind) ? 'checked' : ''}> يتحسب في "تقدروا تصرفوا كام النهارده"</label>
+      ${isNew ? '' : `<label class="check"><input type="checkbox" name="archived" ${a.archived ? 'checked' : ''}> مقفول (يستخبى من القوايم)</label>`}
+    </div>
+    <div class="row gap sheetbar"><button class="btn pri grow">حفظ</button><button type="button" class="btn" id="cancel">إلغاء</button>${isNew ? '' : '<button type="button" class="btn danger" id="del">مسح</button>'}</div>
   </form>`, (s) => {
     const f = s.querySelector('#acc');
     const spendable = () => ['cash', 'bank', 'wallet'].includes(f.querySelector('[name=kind]').value);

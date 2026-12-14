@@ -467,3 +467,11 @@ svg.g { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 .sortrow .handle { font-size: 24px; padding: 4px 10px; color: var(--muted); cursor: grab; touch-action: none; user-select: none; }
 .sortrow.dragging { background: var(--bg); box-shadow: 0 4px 14px rgba(0,0,0,.18); border-radius: 12px; }
 .sortlist { max-height: 55vh; overflow-y: auto; margin-bottom: 10px; }
+
+/* account sheet: everything on one screen, the buttons always in reach */
+#acc .field { margin: 6px 0; } #acc .grid2 { margin: 6px 0; align-items: end; } #acc .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 6px 0; } #acc .grid3 .field { margin: 0; }
+#acc .field > label { margin-bottom: 3px; font-size: 12px; }
+#acc .field input, #acc .field select { height: 42px; } #acc textarea { min-height: 42px; max-height: 84px; resize: none; }
+#acc .check.minus { margin: 0 0 8px; min-height: 42px; font-size: 13px; }
+#acc .checks .check { min-height: 28px; margin: 0; font-size: 13px; }
+#acc .sheetbar { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); background: var(--card); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); margin-top: 6px; z-index: 2; }

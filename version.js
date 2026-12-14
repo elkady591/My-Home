@@ -1,6 +1,7 @@
 // Bump on every release (patch for fixes, minor for new features) and add a line to the log below.
-export const VERSION = '1.6.2';
+export const VERSION = '1.7.0';
 export const CHANGELOG = [
+  ['1.7.0', 'شاشة تعديل الحساب مضغوطة في صفحة واحدة وأزرار الحفظ ثابتة تحت'],
   ['1.6.2', 'الاستيراد بيجرّب أكتر من ترميز + قراءة ملف Mac Numbers بعد ما Excel يحفظه + تشخيص أوضح'],
   ['1.6.1', 'إصلاح قراءة ملف Mac Numbers + رسالة واضحة لو عمود المبالغ فاضي'],
   ['1.6.0', 'استرجاع الأسماء العربي من ملف Mac Numbers + قراءة الصيغة دي في الاستيراد'],
