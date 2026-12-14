@@ -25,8 +25,18 @@ export function toast(msg, ms = 2600) {
 }
 
 let sheetClose = null;
+// phone "back" closes the open sheet (or the picker inside it) instead of leaving the app
+window.addEventListener('popstate', (e) => {
+  if (sheetOpen()) {
+    const d = { handled: false };
+    window.dispatchEvent(new CustomEvent('sheetback', { detail: d }));
+    if (d.handled) { history.pushState({ sheet: 1 }, ''); return; }
+    closeSheet(true);
+  } else if (e.state?.sheet) history.back(); // a leftover marker: skip it
+});
 export function openSheet(html, mount) {
   const root = document.getElementById('sheet-root');
+  if (!history.state?.sheet) history.pushState({ sheet: 1 }, '');
   root.innerHTML = `<div class="sheet-back"></div><div class="sheet" role="dialog"><div class="grab"></div>${html}</div>`;
   root.classList.add('open');
   document.body.classList.add('noscroll');
@@ -36,8 +46,9 @@ export function openSheet(html, mount) {
   const first = root.querySelector('[autofocus]');
   if (first) setTimeout(() => first.focus(), 60);
 }
-export function closeSheet() {
+export function closeSheet(fromBack) {
   const root = document.getElementById('sheet-root');
+  if (fromBack !== true) setTimeout(() => { if (!sheetOpen() && history.state?.sheet) history.back(); }, 0);
   root.classList.remove('open');
   root.innerHTML = '';
   document.body.classList.remove('noscroll');

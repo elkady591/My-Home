@@ -1,6 +1,7 @@
 // Bump on every release (patch for fixes, minor for new features) and add a line to the log below.
-export const VERSION = '2.6.0';
+export const VERSION = '2.6.1';
 export const CHANGELOG = [
+  ['2.6.1', 'زرار الرجوع في التليفون بيقفل النافذة المفتوحة (واختيار البند) بدل ما يطلّعك من البرنامج'],
   ['2.6.0', 'كل Icon Pack فيه ~400 أيقونة تختار منها لكل بند (تبويب 🎨 في تعديل البند) + بحث'],
   ['2.5.1', 'لوحة الرموز: كل الإيموجي (1500+) بتبويب وبحث'],
   ['2.5.0', 'اختيار البند صفحة كاملة زي AndroMoney + اختيار الرمز من لوحة رموز في تعديل البند'],
