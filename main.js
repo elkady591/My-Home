@@ -7,8 +7,8 @@ import * as L from './lock.js';
 import { startTranslation } from './i18n.js';
 import './theme.js';
 import { VERSION } from './version.js';
-import { txnSheet, taskSheet, loanSheet } from './forms.js';
-import { esc, toast, formData, sheetOpen, closeSheet, chips, ico } from './ui.js';
+import { txnSheet, taskSheet, loanSheet, obligationSheet, jamiaSheet, jamiaMove } from './forms.js';
+import { esc, toast, formData, sheetOpen, closeSheet, chips, ico, chooseSheet } from './ui.js';
 
 const app = document.getElementById('app');
 const DEFAULT_REPO = 'my-home-data';
@@ -180,6 +180,11 @@ async function start(h, key, seed) {
   window.__bitna = { D };
 }
 
+async function addHere() {
+  const pick = await chooseSheet('إضافة', 'عايز تضيف إيه؟', [{ label: '📅 التزام جديد', value: 'ob' }, { label: '🤝 جمعية جديدة', value: 'jam' }]);
+  if (pick === 'ob') obligationSheet(); else if (pick === 'jam') jamiaSheet();
+}
+
 function renderShell() {
   app.innerHTML = `<div id="syncchip">لسه ماتزامنش</div><main id="view"></main>
   <nav class="nav">
@@ -190,7 +195,7 @@ function renderShell() {
     <a href="#tasks" data-r="tasks"><i>${ico('check')}</i><span>المهام</span></a>
     <a href="#more" data-r="more"><i>${ico('more')}</i><span>المزيد</span></a>
   </nav>`;
-  document.getElementById('fab').onclick = () => { const r = route(); return r === 'tasks' ? taskSheet() : r === 'loans' ? loanSheet() : txnSheet(); };
+  document.getElementById('fab').onclick = () => { const r = route(); return r === 'tasks' ? taskSheet() : r === 'loans' ? loanSheet() : r === 'obligations' ? addHere() : r === 'jamia' ? jamiaMove(D.get(sessionStorage.getItem('bitna_jamid')), 'pay') : txnSheet(); };
 }
 
 const route = () => location.hash.slice(1) || 'home';
@@ -206,14 +211,14 @@ function render(scrollTop) {
   const views = {
     home: V.home, accounts: V.accounts, txns: V.txnsView, tasks: V.tasksView, more: V.more, report: V.report,
     calendar: V.calendarView,
-    obligations: V.obligationsView, loans: V.loansView, budgets: V.budgets, wish: V.wish, import: A.importView, backup: A.backupView, fixnames: A.fixNamesView, iconpacks: V.iconPacksView,
+    obligations: V.obligationsView, loans: V.loansView, jamia: V.jamiaView, budgets: V.budgets, wish: V.wish, import: A.importView, backup: A.backupView, fixnames: A.fixNamesView, iconpacks: V.iconPacksView,
     settings: (root) => A.settingsView(root, { onLock: lock, onSignOut: signOut }),
   };
   // don't wipe what is being typed on these pages when data syncs in the background
   if (!scrollTop && view.dataset.r === r && ['wish', 'import', 'settings', 'fixnames'].includes(r)) return;
   (views[r] || V.home)(view);
   view.dataset.r = r;
-  const tab = ['report', 'calendar', 'obligations', 'loans', 'budgets', 'wish', 'import', 'backup', 'fixnames', 'iconpacks', 'settings'].includes(r) ? 'more' : r;
+  const tab = ['report', 'calendar', 'obligations', 'loans', 'jamia', 'budgets', 'wish', 'import', 'backup', 'fixnames', 'iconpacks', 'settings'].includes(r) ? 'more' : r;
   document.querySelectorAll('.nav [data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === tab));
   window.scrollTo(0, scrollTop ? 0 : y);
   if (focusName) {

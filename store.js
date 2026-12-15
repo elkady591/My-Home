@@ -175,6 +175,22 @@ export function withSubs(map) {
 export const obligations = () => all('obligation');
 // A loan (سلفة): money lent out of an account. Not an expense; it stays visible until paid back into an account.
 export const loans = () => all('loan');
+// A jamia (rotating savings club): a monthly instalment, a number of months and the month you collect.
+// Payments and the collection are ordinary movements tagged with jamiaId.
+export const jamias = () => all('jamia').filter((j) => !j.deleted);
+export const addMonths = (s, n) => { const d = parseISO(s), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d); };
+export function jamiaState(j) {
+  const mine = txns().filter((t) => t.jamiaId === j.id && !t.deleted);
+  const pays = mine.filter((t) => t.kind === 'expense'), col = mine.find((t) => t.kind === 'income');
+  const monthly = +j.monthly || 0, months = +j.months || 0, total = monthly * months;
+  const paid = (+j.prePaid || 0) + sum(pays.map((t) => t.amount)), left = Math.max(0, total - paid);
+  const done = monthly ? Math.floor(paid / monthly + 1e-9) : 0;
+  const start = j.start || today();
+  const turn = Math.min(Math.max(1, +j.turn || 1), months || 1);
+  const collectDate = addMonths(start, turn - 1);
+  const t0 = new Date(), c0 = parseISO(collectDate);
+  return { total, paid, left, done, leftMonths: monthly ? Math.ceil(left / monthly - 1e-9) : 0, nextDate: left > 0 ? addMonths(start, done) : '', collectDate, collectAmount: +j.collect || total, collected: !!col || !!j.collectedPre, collectedOn: col?.date || j.collectedOn || '', monthsToCollect: Math.max(0, (c0.getFullYear() - t0.getFullYear()) * 12 + c0.getMonth() - t0.getMonth()), pays };
+}
 export const loansOut = () => sum(loans().filter((l) => !l.repaid && l.dir !== 'in').map((l) => l.amount));
 export const loansIn = () => sum(loans().filter((l) => !l.repaid && l.dir === 'in').map((l) => l.amount));
 export const isLiquid = (a) => !a.excluded && (a.inSpend ?? ['cash', 'bank', 'wallet'].includes(a.kind));
@@ -298,9 +314,10 @@ export function spendInfo(who = 'all') {
   const debtAccts = mine.filter((a) => !isLiquid(a) && balance(a) < 0);
   const ids = new Set([...liquidAccts, ...debtAccts].map((a) => a.id));
   const liquid = sum([...liquidAccts, ...debtAccts].map(balance));
-  const spentToday = sum(txns().filter((t) => t.kind === 'expense' && t.date === td && ids.has(t.accountId) && !t.obligationId && !t.noBalance).map((t) => t.amount));
+  const spentToday = sum(txns().filter((t) => t.kind === 'expense' && t.date === td && ids.has(t.accountId) && !t.obligationId && !t.jamiaId && !t.noBalance).map((t) => t.amount));
   // a bill paid from an account that is left out of the total is left out here too
-  const pending = pendingObligations(c, who).filter((p) => !get(p.o.accountId)?.excluded);
+  // a transfer to another account of yours that is counted too keeps the money spendable, so it takes nothing off
+  const pending = pendingObligations(c, who).filter((p) => !get(p.o.accountId)?.excluded && !(p.o.toAccountId && ids.has(p.o.toAccountId)));
   const obl = sum(pending.map((p) => p.amount));
   const days = Math.max(1, daysBetween(new Date(), c.next));
   const daily0 = (liquid + spentToday - obl) / days;

@@ -646,16 +646,17 @@ export function obligationsView(root) {
     return s.paid ? `<span class="partial">اتدفع ${money(s.paid, { dec: 0 })} · باقي ${money(s.left, { dec: 0 })}</span>${btn}` : btn;
   };
   root.innerHTML = `
-  ${top('الالتزامات', { back: true, actions: `<button class="ib pri" id="add" aria-label="إضافة">${ico('plus')}</button>` })}
+  ${top('الالتزامات', { back: true })}
   <section class="hero slim"><div class="mini three"><div><span>الإجمالي</span><b class="num">${money(tot.total, { dec: 0 })}</b></div><div><span>اتدفع</span><b class="num">${money(tot.paid, { dec: 0 })}</b></div><div><span>الباقي</span><b class="num">${money(tot.left, { dec: 0 })}</b></div></div><p class="muted2 small">الدورة دي: ${fmtDay(D.iso(c.start))} – ${fmtDay(D.iso(c.end))}</p></section>
   <section class="card">
   ${list.map((o) => {
     const occ = D.occurrences(o, c.start, c.end);
-    return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.amount, { dec: 0 })}</span></button>
+    return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)}${o.toAccountId ? ' ← ' + accName(o.toAccountId) : ''} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.amount, { dec: 0 })}</span></button>
       ${o.paused ? '' : `<div class="occ">${occ.map((d) => due(o, d)).join('')}</div>`}</div>`;
   }).join('') || '<p class="empty">ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.</p>'}
-  </section>`;
-  root.querySelector('#add').onclick = () => F.obligationSheet();
+  </section>
+  ${jamiasSection()}`;
+  bindJamiasSection(root);
   root.querySelectorAll('[data-ob]').forEach((b) => (b.onclick = () => F.obligationSheet(D.get(b.dataset.ob))));
   root.querySelectorAll('[data-unpay]').forEach((b) => (b.onclick = () => { const [id, d] = b.dataset.unpay.split('|'); F.unpayObligation(id, d); }));
   bindLists(root);
@@ -691,6 +692,48 @@ export function loansView(root) {
   ${done.length ? `<section class="card"><div class="ch"><h2>اتسدّدت ✅</h2></div>${done.map(row).join('')}</section>` : ''}`;
   root.querySelectorAll('[data-ltab]').forEach((x) => (x.onclick = () => { sessionStorage.setItem('bitna_loantab', x.dataset.ltab); loansView(root); }));
   root.querySelectorAll('[data-loan]').forEach((x) => (x.onclick = () => F.loanSheet(D.get(x.dataset.loan))));
+}
+
+// ================= JAMIAS (جمعيات) =================
+const jamYear = (d) => (d.slice(0, 4) !== D.today().slice(0, 4) ? ' ' + d.slice(0, 4) : '');
+// compact list shown at the bottom of the obligations page; tapping one opens its page
+function jamiasSection() {
+  const list = D.jamias().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+  const rows = list.map((j) => {
+    const s = D.jamiaState(j);
+    const sub = s.left ? `${money(j.monthly, { dec: 0 })} × ${j.months} · فاضل ${s.leftMonths} شهر` : '✅ خلّصت الأقساط';
+    const dt = s.left ? `قسط ${fmtDay(s.nextDate)}` : (s.collected ? 'اتقبضت' : `قبض ${fmtDay(s.collectDate)}`);
+    return `<button class="item" data-jamgo="${j.id}"><span class="ic">${mark('🤝', 'swap')}</span><span class="grow"><span class="t">${esc(j.name)}</span><span class="s">${sub}</span></span><span class="amtcol"><span class="num ${s.left ? 'out' : 'in'}">${money(s.left, { dec: 0 })}</span><small class="dt">${esc(dt)}</small></span></button>`;
+  }).join('');
+  return `<section class="card"><div class="ch"><h2>🤝 الجمعيات</h2><small class="muted">الباقي عليّا ${money(D.sum(list.map((j) => D.jamiaState(j).left)), { dec: 0 })}</small></div>${rows || '<p class="empty">لسه مفيش جمعيات. دوس + وسجّل جمعية.</p>'}<button class="btn full" id="jfrom">📥 انقل جمعية من حساب</button></section>`;
+}
+function bindJamiasSection(root) {
+  root.querySelector('#jfrom')?.addEventListener('click', () => F.jamiaFromAccount());
+  root.querySelectorAll('[data-jamgo]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_jamid', b.dataset.jamgo); location.hash = '#jamia'; }));
+}
+
+// the page of one jamia
+export function jamiaView(root) {
+  const j = D.get(sessionStorage.getItem('bitna_jamid'));
+  if (!j || j.type !== 'jamia' || j.deleted) { location.hash = '#obligations'; return; }
+  const s = D.jamiaState(j), pct = s.total ? Math.min(100, (s.paid / s.total) * 100) : 0;
+  const when = s.collected ? `✅ اتقبضت ${esc(fmtDay(s.collectedOn))}` : `📅 القبض ${esc(fmtDay(s.collectDate))}${jamYear(s.collectDate)} · ${s.monthsToCollect ? 'فاضل ' + s.monthsToCollect + ' شهر' : 'الشهر ده'}`;
+  const pays = [...s.pays].sort((a, b) => b.date.localeCompare(a.date));
+  root.innerHTML = `
+  ${top(esc(j.name), { back: '#obligations', actions: `<button class="ib" id="jedit" aria-label="تعديل">${ico('note')}</button>` })}
+  <section class="hero slim"><div class="mini three"><div><span>اتدفع</span><b class="num">${money(s.paid, { dec: 0 })}</b></div><div><span>الباقي</span><b class="num">${money(s.left, { dec: 0 })}</b></div><div><span>فاضل</span><b class="num">${s.leftMonths} شهر</b></div></div></section>
+  <section class="card jam">
+    <div class="jbar"><i style="width:${pct}%"></i></div>
+    <p class="muted small jline">${money(j.monthly, { dec: 0 })} × ${j.months} شهر = ${money(s.total, { dec: 0 })}</p>
+    <p class="muted small jline">${s.left ? `القسط الجاي: ${esc(fmtDay(s.nextDate))}${jamYear(s.nextDate)}` : '✅ خلّصت الأقساط'}</p>
+    <p class="muted small jline">${when}${s.collected ? '' : ` · هتقبض ${money(s.collectAmount, { dec: 0 })}`}</p>
+    <div class="row gap">${s.left ? `<button class="btn pri grow" id="jpay">💸 ادفع قسط</button>` : ''}${s.collected ? '' : `<button class="btn grow" id="jcol">💰 قبضت</button>`}</div>
+  </section>
+  <section class="card"><div class="ch"><h2>الأقساط اللي اتدفعت</h2></div>${pays.map((t) => `<button class="item" data-txn="${t.id}"><span class="ic">${mark('💸', 'swap')}</span><span class="grow"><span class="t">قسط</span><span class="s">${accName(t.accountId)}</span></span><span class="amtcol"><span class="num out">${money(t.amount, { dec: 0 })}</span><small class="dt">${esc(fmtDay(t.date))}</small></span></button>`).join('') || '<p class="empty">لسه ما اتسجّلش قسط من هنا</p>'}</section>`;
+  root.querySelector('#jedit').onclick = () => F.jamiaSheet(j);
+  root.querySelector('#jpay')?.addEventListener('click', () => F.jamiaMove(j, 'pay'));
+  root.querySelector('#jcol')?.addEventListener('click', () => F.jamiaMove(j, 'collect'));
+  bindLists(root);
 }
 
 // ================= BUDGETS =================
