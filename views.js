@@ -209,7 +209,7 @@ export function home(root) {
   </section>`;
   bindLists(root);
   root.querySelector('#addLoan')?.addEventListener('click', () => { sessionStorage.setItem('bitna_loantab', 'out'); F.loanSheet(); });
-  root.querySelector('#oweLink')?.addEventListener('click', () => sessionStorage.setItem('bitna_loantab', 'in'));
+  root.querySelectorAll('a[data-ltab]').forEach((x) => x.addEventListener('click', () => sessionStorage.setItem('bitna_loantab', x.dataset.ltab)));
   root.querySelectorAll('[data-quick]').forEach((b) => (b.onclick = () => F.txnSheet({}, { kind: 'expense', categoryId: b.dataset.quick })));
   root.querySelector('#addTask').onclick = () => F.taskSheet();
   root.querySelectorAll('[data-who]').forEach((b) => (b.onclick = () => { localStorage.setItem('bitna_who', b.dataset.who); home(root); }));
@@ -663,15 +663,18 @@ export function obligationsView(root) {
 
 // ================= LOANS (سلف) =================
 function loansCard() {
-  const open = D.loans().filter((l) => !l.repaid && l.dir !== 'in');
-  const owe = D.loansIn();
-  const by = new Map(); for (const l of open) by.set(l.who, (by.get(l.who) || 0) + (+l.amount || 0));
-  return `<section class="card"><div class="ch"><h2>💸 سلف عند الناس</h2><span><button class="pill" id="addLoan">+ سلفة</button> <a href="#loans">الكل</a></span></div>
-    ${open.length ? '' : '<p class="empty">مفيش سلف مفتوحة 🎉</p>'}
-    ${open.length ? `<div class="hero slim"><div class="mini three"><div><span>الإجمالي</span><b class="num">${money(D.loansOut(), { dec: 0 })}</b></div><div><span>عدد السلف</span><b class="num">${open.length}</b></div><div><span>أشخاص</span><b class="num">${by.size}</b></div></div></div>` : ''}
-    ${owe > 0 ? `<a class="item" href="#loans" id="oweLink"><span class="ic">${mark('🤲', 'swap')}</span><span class="grow"><span class="t">عليّا للناس</span></span><span class="num out">${money(owe, { dec: 0 })}</span></a>` : ''}
-    ${[...by.entries()].slice(0, 3).map(([w, a]) => `<div class="item"><span class="ic">${mark('🤝', 'swap')}</span><span class="grow"><span class="t">${esc(w)}</span></span><span class="num out">${money(a, { dec: 0 })}</span></div>`).join('')}
+  const sumBy = (list) => { const m = new Map(); for (const l of list) m.set(l.who, (m.get(l.who) || 0) + (+l.amount || 0)); return m; };
+  const people = (m) => [...m.entries()].slice(0, 3).map(([w, a]) => `<div class="item"><span class="ic">${mark('🤝', 'swap')}</span><span class="grow"><span class="t">${esc(w)}</span></span><span class="num out">${money(a, { dec: 0 })}</span></div>`).join('');
+  const stats = (total, n, p) => `<div class="hero slim"><div class="mini three"><div><span>الإجمالي</span><b class="num">${money(total, { dec: 0 })}</b></div><div><span>عدد السلف</span><b class="num">${n}</b></div><div><span>أشخاص</span><b class="num">${p}</b></div></div></div>`;
+  const lent = D.loans().filter((l) => !l.repaid && l.dir !== 'in'), lm = sumBy(lent);
+  const borrowed = D.loans().filter((l) => !l.repaid && l.dir === 'in'), bm = sumBy(borrowed);
+  const a = `<section class="card"><div class="ch"><h2>💸 سلف عند الناس</h2><span><button class="pill" id="addLoan">+ سلفة</button> <a href="#loans" data-ltab="out">الكل</a></span></div>
+    ${lent.length ? stats(D.loansOut(), lent.length, lm.size) + people(lm) : '<p class="empty">مفيش سلف مفتوحة 🎉</p>'}
   </section>`;
+  const b = borrowed.length ? `<section class="card"><div class="ch"><h2>🤲 استلفت من الناس</h2><a href="#loans" data-ltab="in">الكل</a></div>
+    ${stats(D.loansIn(), borrowed.length, bm.size)}${people(bm)}
+  </section>` : '';
+  return a + b;
 }
 
 export function loansView(root) {
