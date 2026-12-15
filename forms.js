@@ -628,17 +628,25 @@ export function loanSheet(l = {}) {
   const paid = !!l.repaid, b = l.dir === 'in';
   openSheet(`
   <form id="ln">
-    <h3>${l.id ? (b ? 'تعديل الاستلاف' : 'تعديل السلفة') : (b ? '🤲 استلفت من حد' : '💸 سلّفت حد')}</h3>
+    <h3 id="lnT">${l.id ? (b ? 'تعديل الاستلاف' : 'تعديل السلفة') : (b ? '🤲 استلفت من حد' : '💸 سلّفت حد')}</h3>
     ${l.id ? '' : `<div class="field">${chips('dir', [{ value: 'out', label: '💸 سلّفت حد' }, { value: 'in', label: '🤲 استلفت من حد' }], l.dir, 'seg')}</div>`}
-    <div class="field"><label>${b ? 'استلفت من مين' : 'اتسلّف مين'}</label><input name="who" value="${esc(l.who || '')}" placeholder="اسم الشخص" ${l.id ? '' : 'autofocus'}></div>
+    <div class="field"><label id="lnW">${b ? 'استلفت من مين' : 'اتسلّف مين'}</label><input name="who" value="${esc(l.who || '')}" placeholder="اسم الشخص" ${l.id ? '' : 'autofocus'}></div>
     <div class="field"><label>المبلغ</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${l.amount ?? ''}"><span>${CUR}</span></div></div>
-    <div class="field"><label>${b ? 'دخلت على حساب' : 'طلعت من حساب'}</label><select name="accountId"><option value="" ${l.id && !l.accountId ? 'selected' : ''}>🕰️ من غير حساب (قديمة)</option>${accOptions(accs, l.id ? l.accountId : (l.accountId || localStorage.getItem('bitna_lastAcc')))}</select></div>
+    <div class="field"><label id="lnA">${b ? 'دخلت على حساب' : 'طلعت من حساب'}</label><select name="accountId"><option value="" ${l.id && !l.accountId ? 'selected' : ''}>🕰️ من غير حساب (قديمة)</option>${accOptions(accs, l.id ? l.accountId : (l.accountId || localStorage.getItem('bitna_lastAcc')))}</select></div>
     <div class="field"><label>التاريخ</label><input type="date" name="date" value="${l.date}"></div>
     <div class="field"><label>ملاحظة</label><input name="note" value="${esc(l.note || '')}" placeholder="اختياري"></div>
     ${paid ? `<p class="muted2">✅ اتسدّدت ${esc(l.repaidDate || '')} ${b ? 'من' : 'في'} ${esc(D.get(l.repaidAccountId ?? l.accountId)?.name || 'من غير حساب')}</p>` : ''}
     <div class="row gap"><button class="btn pri grow">حفظ</button>${l.id && !paid ? `<button type="button" class="btn" id="back">${b ? '✅ رجّعتها' : '✅ رجّعها'}</button>` : ''}${l.id && paid ? '<button type="button" class="btn" id="undo">↩️ الغي السداد</button>' : ''}${l.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
   </form>`, (s) => {
     const f = s.querySelector('#ln');
+    // the wording follows the chosen type, also when it is switched inside the sheet
+    f.addEventListener('change', (e) => {
+      if (e.target.name !== 'dir') return;
+      const bb = e.target.value === 'in';
+      s.querySelector('#lnT').textContent = bb ? '🤲 استلفت من حد' : '💸 سلّفت حد';
+      s.querySelector('#lnW').textContent = bb ? 'استلفت من مين' : 'اتسلّف مين';
+      s.querySelector('#lnA').textContent = bb ? 'دخلت على حساب' : 'طلعت من حساب';
+    });
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f); const amount = num(d.amount);
