@@ -150,7 +150,7 @@ export function home(root) {
   const si = D.spendInfo(who);
   const siAll = who === 'all' ? si : D.spendInfo('all');
   const c = D.cycle();
-  const cyc = D.txns().filter((t) => t.kind === 'expense' && D.inRange(t, D.iso(c.start), D.iso(c.end)));
+  const cyc = D.txns().filter((t) => D.isSpend(t) && D.inRange(t, D.iso(c.start), D.iso(c.end)));
   const cycTotal = D.sum(cyc.map((t) => t.amount));
   const budgets = Object.fromEntries(D.categories('expense').filter((x) => x.budget).map((x) => [x.id, x.budget]));
   const accs = D.accounts().filter((a) => !a.archived && !a.excluded);
@@ -511,7 +511,7 @@ function monthlyChart(f) {
   const rows = [];
   for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); rows.push({ key: D.iso(d).slice(0, 7), label: d.toLocaleDateString('ar-EG', { month: 'short' }), I: 0, E: 0 }); }
   const by = new Map(rows.map((r) => [r.key, r]));
-  for (const t of all) { const r = by.get(t.date.slice(0, 7)); if (!r) continue; if (t.kind === 'expense') r.E += +t.amount || 0; else if (t.kind === 'income') r.I += +t.amount || 0; }
+  for (const t of all) { const r = by.get(t.date.slice(0, 7)); if (!r) continue; if (D.isSpend(t)) r.E += +t.amount || 0; else if (t.kind === 'income') r.I += +t.amount || 0; }
   const max = Math.max(1, ...rows.flatMap((r) => [r.I, r.E]));
   return `<section class="card"><div class="ch"><h2>شهر بشهر</h2><small class="muted">آخر 6 شهور</small></div>
     <div class="mbars">${rows.map((r) => `<div class="mcol"><div class="mpair"><i class="inc" style="height:${(r.I / max) * 100}%"></i><i class="exp" style="height:${(r.E / max) * 100}%"></i></div><b class="num small">${short(r.E)}</b><span class="muted small">${r.label}</span><span class="num small ${r.I - r.E < 0 ? 'out' : 'in'}">${r.I || r.E ? (r.I - r.E < 0 ? '-' : '+') + short(Math.abs(r.I - r.E)) : ''}</span></div>`).join('')}</div>
@@ -585,7 +585,7 @@ export function report(root) {
   const f = rpFilter;
   const [from, to] = periodRange(f.period, f.from, f.to);
   const list = filterTxns({ ...f, kind: '' });
-  const exp = list.filter((t) => t.kind === 'expense');
+  const exp = list.filter((t) => D.isSpend(t));
   const inc = list.filter((t) => t.kind === 'income');
   const E = D.sum(exp.map((t) => t.amount)), I = D.sum(inc.map((t) => t.amount));
   // previous equal period for comparison
@@ -810,7 +810,7 @@ export function jamiaView(root) {
 export function budgets(root) {
   const kind = sessionStorage.getItem('bitna_catkind') === 'income' ? 'income' : 'expense';
   const c = D.cycle();
-  const exp = D.txns().filter((t) => t.kind === 'expense' && D.inRange(t, D.iso(c.start), D.iso(c.end)));
+  const exp = D.txns().filter((t) => D.isSpend(t) && D.inRange(t, D.iso(c.start), D.iso(c.end)));
   const spent = D.withSubs(new Map(D.byCategory(exp.filter((t) => !t.noBudget))));
   const row = (x, label, cls = '') => {
     const v = spent.get(x.id) || 0;

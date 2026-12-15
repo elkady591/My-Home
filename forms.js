@@ -12,6 +12,8 @@ export function num(v) {
 const personChips = (name, sel, withBoth = true, bothLabel = 'الاتنين', bothVal = 'both') =>
   chips(name, D.people().map((p) => ({ value: p.id, label: esc(p.name), cls: 'pc-' + p.id })).concat(withBoth ? [{ value: bothVal, label: bothLabel }] : []), sel);
 
+// the bank that obligations, jamias and instalments are normally paid from (matched by name)
+const oblAcc = (accs) => (accs.find((a) => /waf+a/i.test(a.name || '')) || {}).id;
 const accOptions = (accs, sel) => accs.map((a) => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${D.KINDS[a.kind]?.icon || ''} ${esc(a.name)} · ${esc(D.personName(a.owner))}</option>`).join('');
 
 // ---------------- transaction ----------------
@@ -441,6 +443,7 @@ export function obligationSheet(o = {}) {
   if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
   o = { freq: 'monthly', day: 1, personId: 'both', ...o };
   const accs = D.accounts().filter((a) => !a.archived || a.id === o.accountId);
+  if (!o.id && !o.accountId) o.accountId = oblAcc(accs);
   openSheet(`
   <form id="ob" data-f="${o.freq}">
     <h3>${o.id ? 'تعديل الالتزام' : 'التزام جديد'}</h3>
@@ -454,8 +457,8 @@ export function obligationSheet(o = {}) {
     <div class="field"><label id="obFrom">بيتدفع من</label><select name="accountId">${accOptions(accs, o.accountId)}</select></div>
     <div class="field"><label>نوع الالتزام</label>${chips('otype', [{ value: 'pay', label: '💳 دفع (مصروف)' }, { value: 'transfer', label: '🔁 تحويل بين حساباتي' }], o.toAccountId ? 'transfer' : 'pay', 'seg')}</div>
     <div class="field only-transfer"><label>بيتحوّل لحساب</label><select name="toAccountId">${accOptions(accs, o.toAccountId)}</select></div>
-    <div class="field only-notransfer"><label>التصنيف</label><select id="obMain"></select></div>
-    <div class="field only-notransfer" id="obSubF" hidden><label>التصنيف الفرعي</label><select id="obSub"></select></div>
+    <div class="field"><label>التصنيف <small class="muted">(عشان يظهر في التقرير)</small></label><select id="obMain"></select></div>
+    <div class="field" id="obSubF" hidden><label>التصنيف الفرعي</label><select id="obSub"></select></div>
     <input type="hidden" name="categoryId" value="${o.categoryId || ''}">
     <div class="field"><label>على مين</label>${personChips('personId', o.personId)}</div>
     <label class="check"><input type="checkbox" name="paused" ${o.paused ? 'checked' : ''}> متوقف مؤقتاً</label>
@@ -491,7 +494,7 @@ export function obligationSheet(o = {}) {
       const amount = bills.length ? 0 : num(d.amount);
       if (!d.name || (!bills.length && !(amount > 0))) { toast(d.isBills ? 'اكتب الاسم وأسماء الفواتير' : 'اكتب الاسم والمبلغ'); return; }
       if (d.otype === 'transfer' && d.toAccountId === d.accountId) { toast('اختار حساب غير اللي بيتحوّل منه'); return; }
-      D.put({ type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, toAccountId: d.otype === 'transfer' && d.toAccountId && d.toAccountId !== d.accountId ? d.toAccountId : '', categoryId: d.otype === 'transfer' ? '' : d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {}, part: o.part || {}, bills, billAmts: o.billAmts || {} });
+      D.put({ type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, toAccountId: d.otype === 'transfer' && d.toAccountId && d.toAccountId !== d.accountId ? d.toAccountId : '', categoryId: d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {}, part: o.part || {}, bills, billAmts: o.billAmts || {} });
       closeSheet(); toast('اتحفظ ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
@@ -507,7 +510,7 @@ export function payObligation(id, date) {
   if (!o) return;
   const accs = D.accounts().filter((a) => !a.archived || a.id === o.accountId);
   if (!accs.length) { toast('ضيف حساب الأول'); location.hash = '#accounts'; return; }
-  const def = D.get(o.accountId) ? o.accountId : (accs.find((a) => a.owner === D.S.me) || accs[0]).id;
+  const def = D.get(o.accountId) ? o.accountId : (oblAcc(accs) || (accs.find((a) => a.owner === D.S.me) || accs[0]).id);
   const s0 = D.dueState(o, date);
   const left = s0.left;
   openSheet(`
@@ -534,7 +537,7 @@ export function payObligation(id, date) {
       if (!d.accountId) { toast('اختار الحساب'); return; }
       const acc = D.get(d.accountId);
       if (o.toAccountId && d.accountId === o.toAccountId) { toast('اختار حساب غير اللي بتحوّل له'); return; }
-      const t = await D.put({ type: 'txn', kind: o.toAccountId ? 'transfer' : 'expense', ...(o.toAccountId ? { toAccountId: o.toAccountId } : {}), amount, accountId: d.accountId, categoryId: o.toAccountId ? '' : o.categoryId || '', personId: acc && acc.owner !== 'shared' ? acc.owner : (o.personId || D.S.me), date: d.date || D.today(), note: o.name, obligationId: o.id, createdAt: Date.now() });
+      const t = await D.put({ type: 'txn', kind: o.toAccountId ? 'transfer' : 'expense', ...(o.toAccountId ? { toAccountId: o.toAccountId } : {}), amount, accountId: d.accountId, categoryId: o.categoryId || '', personId: acc && acc.owner !== 'shared' ? acc.owner : (o.personId || D.S.me), date: d.date || D.today(), note: o.name, obligationId: o.id, createdAt: Date.now() });
       const cur = D.get(o.id) || o;
       const closes = amount >= left || !d.partial;
       const part = { ...(cur.part || {}), [date]: [...(cur.part?.[date] || []), t.id] };
@@ -763,7 +766,7 @@ export function jamiaMove(j, kind) {
   <form id="jv">
     <h3>${pay ? '💸 قسط ' : '💰 قبضت '}${esc(j.name)}</h3>
     <div class="field"><label>المبلغ</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${amount}"><span>${CUR}</span></div></div>
-    <div class="field"><label>${pay ? 'دفعته من حساب' : 'دخل على حساب'}</label><select name="accountId">${accOptions(accs, j.accountId || localStorage.getItem('bitna_lastAcc'))}</select></div>
+    <div class="field"><label>${pay ? 'دفعته من حساب' : 'دخل على حساب'}</label><select name="accountId">${accOptions(accs, j.accountId || oblAcc(accs) || localStorage.getItem('bitna_lastAcc'))}</select></div>
     <div class="field"><label>التاريخ</label><input type="date" name="date" value="${D.today()}"></div>
     <div class="row gap"><button class="btn pri grow">تأكيد</button></div>
   </form>`, (s) => {
@@ -840,7 +843,7 @@ export function instPlanSheet(p = {}) {
     <div class="field"><label>التصنيف</label><select id="ipMain"></select></div>
     <div class="field" id="ipSubF" hidden><label>التصنيف الفرعي</label><select id="ipSub"></select></div>
     <input type="hidden" name="categoryId" value="${p.categoryId || ''}">
-    ${p.id ? '' : `<div class="field only-fee"><label>المقدّم اتدفع من</label><select name="accountId">${accOptions(accs, localStorage.getItem('bitna_lastAcc'))}</select></div>`}
+    ${p.id ? '' : `<div class="field only-fee"><label>المقدّم اتدفع من</label><select name="accountId">${accOptions(accs, oblAcc(accs) || localStorage.getItem('bitna_lastAcc'))}</select></div>`}
     <div class="field"><label>على مين</label>${personChips('personId', p.personId)}</div>
     <div class="row gap"><button class="btn pri grow">حفظ</button>${p.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
   </form>`, (s) => {
@@ -897,7 +900,7 @@ export function instPay(p) {
   <form id="ipay">
     <h3>💸 قسط ${esc(p.item)}</h3>
     <div class="field"><label>المبلغ</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${amount}"><span>${CUR}</span></div></div>
-    <div class="field"><label>دفعته من حساب</label><select name="accountId">${accOptions(accs, p.accountId || localStorage.getItem('bitna_lastAcc'))}</select></div>
+    <div class="field"><label>دفعته من حساب</label><select name="accountId">${accOptions(accs, p.accountId || oblAcc(accs) || localStorage.getItem('bitna_lastAcc'))}</select></div>
     <div class="field"><label>التاريخ</label><input type="date" name="date" value="${D.today()}"></div>
     <div class="row gap"><button class="btn pri grow">تأكيد</button></div>
   </form>`, (s) => {

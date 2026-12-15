@@ -228,6 +228,8 @@ export const loansOut = () => sum(loans().filter((l) => !l.repaid && l.dir !== '
 export const loansIn = () => sum(loans().filter((l) => !l.repaid && l.dir === 'in').map((l) => l.amount));
 export const isLiquid = (a) => !a.excluded && (a.inSpend ?? ['cash', 'bank', 'wallet'].includes(a.kind));
 
+// money that went out for something: an expense, or a transfer you gave a category (e.g. household money sent to someone)
+export const isSpend = (t) => t.kind === 'expense' || (t.kind === 'transfer' && !!t.categoryId);
 export const sum = (arr) => arr.reduce((s, x) => s + (+x || 0), 0);
 
 function computed() {
@@ -387,7 +389,7 @@ export function monthBudget() {
   const limit = +settings().budget || 0;
   if (!limit) return null;
   const c = cycle();
-  const used = sum(txns().filter((t) => t.kind === 'expense' && !t.noBudget && inRange(t, iso(c.start), iso(c.end))).map((t) => t.amount));
+  const used = sum(txns().filter((t) => isSpend(t) && !t.noBudget && inRange(t, iso(c.start), iso(c.end))).map((t) => t.amount));
   const pct = (used / limit) * 100;
   return { limit, used, left: limit - used, pct, level: pct > 100 ? 2 : pct >= 80 ? 1 : 0 };
 }
