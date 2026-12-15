@@ -697,14 +697,17 @@ export function loansView(root) {
 }
 
 // ================= JAMIAS (جمعيات) =================
+const monthsAr = (n) => (n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n >= 3 && n <= 10 ? n + ' شهور' : n + ' شهر');
+const fmtDayY = (d) => (d ? fmtDay(d) + jamYear(d) : '');
 const jamYear = (d) => (d.slice(0, 4) !== D.today().slice(0, 4) ? ' ' + d.slice(0, 4) : '');
 // compact list shown at the bottom of the obligations page; tapping one opens its page
 function jamiasSection() {
   const list = D.jamias().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
   const rows = list.map((j) => {
     const s = D.jamiaState(j);
-    const sub = s.left ? `${money(j.monthly, { dec: 0 })} × ${j.months} · فاضل ${s.leftMonths} شهر` : '✅ خلّصت الأقساط';
-    const dt = s.left ? `قسط ${fmtDay(s.nextDate)}` : (s.collected ? 'اتقبضت' : `قبض ${fmtDay(s.collectDate)}`);
+    const lastD = D.addMonths(j.start || D.today(), (+j.months || 1) - 1);
+    const sub = s.left ? `${money(j.monthly, { dec: 0 })} × ${j.months} · فاضل ${monthsAr(s.leftMonths)} · آخر قسط ${fmtDayY(lastD)}` : '✅ خلّصت الأقساط';
+    const dt = s.left ? `قسط ${fmtDayY(s.nextDate)}` : (s.collected ? 'اتقبضت' : `قبض ${fmtDayY(s.collectDate)}`);
     return `<button class="item" data-jamgo="${j.id}"><span class="ic">${mark('🤝', 'swap')}</span><span class="grow"><span class="t">${esc(j.name)}</span><span class="s">${sub}</span></span><span class="amtcol"><span class="num ${s.left ? 'out' : 'in'}">${money(s.left, { dec: 0 })}</span><small class="dt">${esc(dt)}</small></span></button>`;
   }).join('');
   return `<section class="card"><div class="ch"><h2>🤝 الجمعيات</h2><small class="muted">الباقي عليّا ${money(D.sum(list.map((j) => D.jamiaState(j).left)), { dec: 0 })}</small></div>${rows || '<p class="empty">لسه مفيش جمعيات. دوس + وسجّل جمعية.</p>'}<button class="btn full" id="jfrom">📥 انقل جمعية من حساب</button></section>`;
@@ -761,18 +764,26 @@ function instDetailSheet(p) {
 // everything about one jamia: progress, what is left, when you collect, and the instalments paid
 function jamiaBodyHTML(j) {
   const s = D.jamiaState(j), pct = s.total ? Math.min(100, (s.paid / s.total) * 100) : 0;
-  const when = s.collected ? `✅ اتقبضت ${esc(fmtDay(s.collectedOn))}` : `📅 القبض ${esc(fmtDay(s.collectDate))}${jamYear(s.collectDate)} · ${s.monthsToCollect ? 'فاضل ' + s.monthsToCollect + ' شهر' : 'الشهر ده'}`;
-  const pays = [...s.pays].sort((a, b) => b.date.localeCompare(a.date));
+  const months = +j.months || 0, start = j.start || D.today(), lastD = D.addMonths(start, Math.max(0, months - 1));
+  const when = s.collected ? `✅ اتقبضت${s.collectedOn ? ' ' + esc(fmtDayY(s.collectedOn)) : ''}` : `📅 القبض ${esc(fmtDayY(s.collectDate))} · ${s.monthsToCollect ? 'فاضل ' + monthsAr(s.monthsToCollect) : 'الشهر ده'}`;
+  // the whole schedule: paid months first (green), then the coming ones
+  const turn = Math.min(Math.max(1, +j.turn || 1), months || 1);
+  const rows = [];
+  for (let m = 0; m < months; m++) {
+    const date = D.addMonths(start, m), paid = m < s.done, next = m === s.done && s.left > 0;
+    const tag = [m === months - 1 ? 'آخر قسط' : '', m === turn - 1 ? (s.collected ? '💰 اتقبضت' : '💰 دورك') : ''].filter(Boolean).join(' · ');
+    rows.push(`<div class="item sch ${paid ? 'ok' : next ? 'nx' : ''}"><span class="ic">${paid ? '✅' : next ? '⏳' : '▫️'}</span><span class="grow"><span class="t">${esc(fmtDayY(date))}</span><span class="s">${paid ? 'اتدفع' : next ? 'القسط الجاي' : 'لسه'}${tag ? ' · ' + tag : ''}</span></span><span class="num ${paid ? 'in' : ''}">${money(j.monthly, { dec: 0 })}</span></div>`);
+  }
   return `
-  <section class="hero slim"><div class="mini three"><div><span>اتدفع</span><b class="num">${money(s.paid, { dec: 0 })}</b></div><div><span>الباقي</span><b class="num">${money(s.left, { dec: 0 })}</b></div><div><span>فاضل</span><b class="num">${s.leftMonths} شهر</b></div></div></section>
+  <section class="hero slim"><div class="mini three"><div><span>اتدفع</span><b class="num">${money(s.paid, { dec: 0 })}</b></div><div><span>الباقي</span><b class="num">${money(s.left, { dec: 0 })}</b></div><div><span>فاضل</span><b class="num">${s.left ? monthsAr(s.leftMonths) : '—'}</b></div></div></section>
   <section class="card jam">
     <div class="jbar"><i style="width:${pct}%"></i></div>
-    <p class="muted small jline">${money(j.monthly, { dec: 0 })} × ${j.months} شهر = ${money(s.total, { dec: 0 })}</p>
-    <p class="muted small jline">${s.left ? `القسط الجاي: ${esc(fmtDay(s.nextDate))}${jamYear(s.nextDate)}` : '✅ خلّصت الأقساط'}</p>
+    <p class="muted small jline">${money(j.monthly, { dec: 0 })} × ${months} شهر = ${money(s.total, { dec: 0 })}</p>
+    <p class="muted small jline">${s.left ? `القسط الجاي: ${esc(fmtDayY(s.nextDate))}` : '✅ خلّصت الأقساط'} · آخر قسط: ${esc(fmtDayY(lastD))}</p>
     <p class="muted small jline">${when}${s.collected ? '' : ` · هتقبض ${money(s.collectAmount, { dec: 0 })}`}</p>
     <div class="row gap">${s.left ? `<button class="btn pri grow" id="jpay">💸 ادفع قسط</button>` : ''}${s.collected ? '' : `<button class="btn grow" id="jcol">💰 قبضت</button>`}</div>
   </section>
-  <section class="card"><div class="ch"><h2>الأقساط اللي اتدفعت</h2></div>${pays.map((t) => `<button class="item" data-txn="${t.id}"><span class="ic">${mark('💸', 'swap')}</span><span class="grow"><span class="t">قسط</span><span class="s">${accName(t.accountId)}</span></span><span class="amtcol"><span class="num out">${money(t.amount, { dec: 0 })}</span><small class="dt">${esc(fmtDay(t.date))}</small></span></button>`).join('') || '<p class="empty">لسه ما اتسجّلش قسط من هنا</p>'}</section>`;
+  <section class="card"><div class="ch"><h2>📆 جدول الأقساط</h2><small class="muted">${s.done} من ${months} اتدفعوا</small></div>${rows.join('')}</section>`;
 }
 function bindJamiaBody(el, j) {
   el.querySelector('#jedit')?.addEventListener('click', () => F.jamiaSheet(j));

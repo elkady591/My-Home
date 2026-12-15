@@ -610,3 +610,5 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .jmini { margin: 0 0 8px; } .jline { margin: 4px 4px 10px; }
 .jamsheet { max-height: 62vh; overflow-y: auto; margin: 0 -4px 10px; padding: 0 4px; }
 .jamsheet .card { box-shadow: none; border: 1px solid var(--line, #e4ebe9); }
+
+.item.sch { padding: 8px 4px; } .item.sch.ok .t { color: var(--pri); } .item.sch.nx { background: rgba(232,163,61,.12); border-radius: 12px; } .item.sch .ic { background: none; }
