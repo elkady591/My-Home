@@ -614,3 +614,11 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .item.sch { padding: 8px 4px; } .item.sch.ok .t { color: var(--pri); } .item.sch.nx { background: rgba(232,163,61,.12); border-radius: 12px; } .item.sch .ic { background: none; }
 
 .mini > div[data-flt] { cursor: pointer; } .mini > div.on { background: rgba(255,255,255,.3); box-shadow: inset 0 0 0 2px rgba(255,255,255,.75); }
+
+/* budgets page: same two-column layout as the category picker */
+.bcols { height: calc(100vh - 420px); min-height: 360px; margin: 8px 0 90px; background: var(--card); }
+.bcols .subs { background: var(--bg); }
+.bsub { width: 100%; border: 0; background: none; padding: 0; text-align: right; font: inherit; color: inherit; }
+.bsub small { display: block; font-weight: 500; margin-top: 2px; }
+.bsub em.track { font-style: normal; display: block; height: 5px; border-radius: 4px; background: var(--line); margin-top: 6px; overflow: hidden; } .bsub em.track i { display: block; height: 100%; background: var(--ok); } .bsub em.track i.over { background: #d9534f; }
+.mains small { font-weight: 500; }

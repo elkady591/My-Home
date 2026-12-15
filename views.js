@@ -842,14 +842,14 @@ export function budgets(root) {
   root.innerHTML = `
   ${top('البنود والميزانيات', { back: true, actions: `<button class="ib pri" id="add" aria-label="إضافة">${ico('plus')}</button>` })}
   <div class="seg">${[['expense', 'مصروف'], ['income', 'دخل']].map(([k, v]) => `<button data-kind="${k}" class="${k === kind ? 'on' : ''}">${v}</button>`).join('')}</div>
-  ${kind === 'income' ? `<p class="muted sub">اضغط على أي بند عشان تعدّله</p>
-  <section class="card">${tree('income', plain)}</section>` : `<p class="muted sub">الدورة: ${fmtDay(c.start)} – ${fmtDay(c.end)} · اضغط على أي بند عشان تحطله ميزانية</p>
+  ${kind === 'income' ? `<p class="muted sub">اضغط على أي بند عشان تعدّله · دوسة مطوّلة: تعديل / نقل / مسح</p>
+  <div id="cb"></div>` : `<p class="muted sub">الدورة: ${fmtDay(c.start)} – ${fmtDay(c.end)} · اضغط على أي بند عشان تحطله ميزانية</p>
   <section class="card"><div class="ch"><h2>ميزانية الشهر كله</h2></div>
     ${budgetBox(D.monthBudget())}
     <form id="mb" class="row gap"><input name="monthBudget" inputmode="decimal" placeholder="اكتب الحد (سيبه فاضي عشان تلغيه)" value="${D.settings().budget || ''}"><button class="btn sm">حفظ</button></form>
   </section>
   ${tb ? `<section class="hero slim"><div class="mini"><div><span>الميزانية</span><b class="num">${money(tb, { dec: 0 })}</b></div><div><span>اتصرف</span><b class="num">${money(D.sum(exp.map((t) => t.amount)), { dec: 0 })}</b></div></div></section>` : ''}
-  <section class="card">${tree('expense', row)}</section>`}`;
+  <div id="cb"></div>`}`;
   root.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_catkind', b.dataset.kind); budgets(root); }));
   groupAll(root);
   if (kind === 'expense') root.querySelector('#mb').onsubmit = (e) => {
@@ -860,7 +860,7 @@ export function budgets(root) {
     budgets(root);
   };
   root.querySelector('#add').onclick = () => F.categorySheet({ kind });
-  root.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => F.categorySheet(D.get(b.dataset.cat))));
+  F.categoryBrowser(root.querySelector('#cb'), kind, { spent, budgets: kind === 'expense', onChange: () => budgets(root) });
 }
 
 // ================= WISH =================

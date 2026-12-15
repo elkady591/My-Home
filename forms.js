@@ -73,11 +73,11 @@ function scrollToChosen(root) {
 }
 
 // small Modify / Delete popup that appears under a long press
-function pressMenu(x, y, title, onEdit, onDel) {
+function pressMenu(x, y, title, onEdit, onDel, onMove) {
   document.querySelector('.pressmenu')?.remove();
   const m = document.createElement('div');
   m.className = 'pressmenu';
-  m.innerHTML = `<div class="pt">${esc(title)}</div><button type="button" data-a="e">✏️ تعديل</button><button type="button" data-a="d">🗑️ مسح</button>`;
+  m.innerHTML = `<div class="pt">${esc(title)}</div><button type="button" data-a="e">✏️ تعديل</button>${onMove ? '<button type="button" data-a="m">🔀 نقل</button>' : ''}<button type="button" data-a="d">🗑️ مسح</button>`;
   document.body.appendChild(m);
   const w = m.offsetWidth, h = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(x - w / 2, innerWidth - w - 8)) + 'px';
@@ -85,7 +85,83 @@ function pressMenu(x, y, title, onEdit, onDel) {
   const off = () => { m.remove(); document.removeEventListener('pointerdown', away, true); };
   const away = (e) => { if (!m.contains(e.target)) off(); };
   setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
-  m.onclick = (e) => { const a = e.target.dataset?.a; if (!a) return; off(); (a === 'e' ? onEdit : onDel)(); };
+  m.onclick = (e) => { const a = e.target.dataset?.a; if (!a) return; off(); (a === 'e' ? onEdit : a === 'm' ? onMove : onDel)(); };
+}
+
+// move a sub-category under another main (or make it a main), or put a main that has no subs under another main
+async function moveCat(kind, target, then) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
+  const SEP = D.CAT_SEP, cats = D.categories(kind);
+  let c = target.c, main = target.main;
+  if (!c) {
+    const group = cats.filter((x) => D.splitCat(x.name)[0] === main);
+    c = group.find((x) => !D.splitCat(x.name)[1]);
+    if (group.some((x) => D.splitCat(x.name)[1]) || !c) { toast('التصنيف ده فيه فرعيات. انقل فرعياته واحدة واحدة'); return; }
+  }
+  const [curMain, sub] = D.splitCat(c.name), label = sub || curMain;
+  const mains = [...new Set(cats.map((x) => D.splitCat(x.name)[0]))].filter((m) => m !== curMain);
+  const options = mains.map((m) => ({ label: '📁 ' + word(m), value: 'm:' + m }));
+  if (sub) options.push({ label: '⬆️ يبقى تصنيف رئيسي', value: 'top' });
+  if (!options.length) { toast('مفيش تصنيف رئيسي تاني'); return; }
+  const to = await chooseSheet('🔀 انقله فين؟', `"${word(label)}" ${sub ? 'تحت "' + word(curMain) + '" دلوقتي' : 'هيتحوّل لفرعي تحت التصنيف اللي تختاره'}`, options);
+  if (!to) return;
+  const name = to === 'top' ? sub : to.slice(2) + SEP + label;
+  if (cats.some((x) => x.id !== c.id && x.name === name)) { toast('فيه تصنيف بنفس الاسم هناك'); return; }
+  const dest = to === 'top' ? '' : to.slice(2);
+  if (dest && !cats.some((x) => x.name === dest)) D.put({ type: 'category', kind, name: dest, icon: D.iconFor(dest) || '🏷️', order: Date.now() });
+  await D.put({ ...c, name });
+  toast('اتنقل ✓');
+  then?.();
+}
+
+// full-screen two-column browser (mains | subs) for the budgets page: tap = edit, long press = edit / move / delete
+export function categoryBrowser(root, kind, { spent, budgets = true, onChange }) {
+  const groups = catGroups(kind);
+  const wanted = sessionStorage.getItem('bitna_catpane');
+  let open = groups.some((g) => g.main === wanted) ? wanted : groups.find((g) => g.subs.length)?.main || groups[0]?.main;
+  const amt = (c) => { const v = spent.get(c.id) || 0; return budgets && (v || c.budget) ? `<small class="muted">${money(v, { dec: 0 })}${c.budget ? ' / ' + money(c.budget, { dec: 0 }) : ''}</small>` : ''; };
+  const bar = (c) => (budgets && c.budget ? `<em class="track"><i class="${(spent.get(c.id) || 0) > c.budget ? 'over' : 'bud'}" style="width:${Math.min(100, ((spent.get(c.id) || 0) / c.budget) * 100)}%"></i></em>` : '');
+  const paneRows = (g) => [...(g.own ? [[g.own, g.subs.length ? 'عام' : word(g.main, g.own.ar)]] : []), ...g.subs.map((x) => [x.c, x.label])];
+  root.innerHTML = `<div class="cols bcols"><div class="mains">${groups.map((g, i) => { const rep = g.own || g.subs[0].c; return `<button type="button" data-pane="${i}" data-main="${esc(g.main)}" class="${g.main === open ? 'on' : ''}"><i class="${tone(rep)}">${glyph(rep) || '🏷️'}</i><span>${esc(word(g.main, g.own?.ar))}${g.own ? '<br>' + amt(g.own) : ''}</span></button>`; }).join('')}</div>
+    <div class="subs">${groups.map((g, i) => `<div data-of="${i}" ${g.main === open ? '' : 'hidden'}>${paneRows(g).map(([c, label]) => `<button type="button" class="subrow bsub" data-cid="${c.id}"><span class="${tone(c)}">${glyph(c)} ${esc(label)} ${amt(c)}${bar(c)}</span></button>`).join('')}</div>`).join('')}</div></div>`;
+  const redo = () => { onChange?.(); };
+  let pressT = 0, swallow = false, sx = 0, sy = 0;
+  root.addEventListener('contextmenu', (e) => e.preventDefault());
+  root.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('[data-pane], .subrow');
+    swallow = false;
+    if (!el) return;
+    sx = e.clientX; sy = e.clientY;
+    clearTimeout(pressT);
+    pressT = setTimeout(() => {
+      swallow = true;
+      navigator.vibrate?.(15);
+      if (el.dataset.cid) {
+        const c = D.get(el.dataset.cid);
+        if (!c) return;
+        pressMenu(sx, sy, D.catName(c), () => categorySheet(c, redo), async () => { if (await deleteCats(D.catName(c), [c])) redo(); }, () => moveCat(kind, { c }, redo));
+      } else if (el.dataset.main) {
+        const main = el.dataset.main, group = D.categories(kind).filter((x) => D.splitCat(x.name)[0] === main);
+        const own = group.find((x) => !D.splitCat(x.name)[1]);
+        pressMenu(sx, sy, main, () => (own ? categorySheet(own, redo) : editMain(kind, main, redo)), async () => { if (await deleteCats(main + (group.length > 1 ? ' وكل فرعياته' : ''), group)) redo(); }, () => moveCat(kind, { main }, redo));
+      }
+    }, 500);
+  });
+  const stopPress = () => clearTimeout(pressT);
+  root.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) stopPress(); });
+  root.addEventListener('pointerup', stopPress); root.addEventListener('pointercancel', stopPress); root.addEventListener('scroll', stopPress, true);
+  root.addEventListener('click', (e) => {
+    if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); return; }
+    const m = e.target.closest('[data-pane]');
+    if (m) {
+      root.querySelectorAll('[data-pane]').forEach((x) => x.classList.toggle('on', x === m));
+      root.querySelectorAll('[data-of]').forEach((x) => (x.hidden = x.dataset.of !== m.dataset.pane));
+      sessionStorage.setItem('bitna_catpane', m.dataset.main);
+      return;
+    }
+    const r = e.target.closest('.subrow');
+    if (r) categorySheet(D.get(r.dataset.cid), redo);
+  }, true);
 }
 
 function editMain(kind, main, then) {
@@ -223,11 +299,11 @@ export function txnSheet(t = {}, preset = {}) {
         if (el.dataset.cid) {
           const c = D.get(el.dataset.cid);
           if (!c) return;
-          pressMenu(sx, sy, D.catName(c), () => categorySheet(c, reopen), async () => { await deleteCats(D.catName(c), [c]); reopen(); });
+          pressMenu(sx, sy, D.catName(c), () => categorySheet(c, reopen), async () => { await deleteCats(D.catName(c), [c]); reopen(); }, () => moveCat(kind, { c }, reopen));
         } else if (el.dataset.main) {
           const main = el.dataset.main, group = D.categories(kind).filter((x) => D.splitCat(x.name)[0] === main);
           const own = group.find((x) => !D.splitCat(x.name)[1]);
-          pressMenu(sx, sy, main, () => (own ? categorySheet(own, reopen) : editMain(kind, main, reopen)), async () => { await deleteCats(main + (group.length > 1 ? ' وكل فرعياته' : ''), group); reopen(); });
+          pressMenu(sx, sy, main, () => (own ? categorySheet(own, reopen) : editMain(kind, main, reopen)), async () => { await deleteCats(main + (group.length > 1 ? ' وكل فرعياته' : ''), group); reopen(); }, () => moveCat(kind, { main }, reopen));
         }
       }, 500);
     });
