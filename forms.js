@@ -448,8 +448,8 @@ export function obligationSheet(o = {}) {
   <form id="ob" data-f="${o.freq}">
     <h3>${o.id ? 'تعديل الالتزام' : 'التزام جديد'}</h3>
     <div class="field"><label>الاسم</label><input name="name" value="${esc(o.name || '')}" placeholder="إيجار، قسط العربية، جمعية..." ${o.id ? '' : 'autofocus'}></div>
-    <label class="check"><input type="checkbox" name="isBills" ${o.bills?.length ? 'checked' : ''}> 🧾 فواتير مبلغها بيتغير كل شهر (كهرباء، مياه، غاز...)</label>
-    <div class="field only-bills"><label>أسماء الفواتير <small class="muted">(افصل بينهم بفاصلة)</small></label><input name="bills" value="${esc((o.bills || ['كهرباء', 'مياه', 'غاز']).join('، '))}"><small class="muted">بتكتب مبلغ كل فاتورة لوحدها في أي وقت من الصفحة.</small></div>
+    <label class="check"><input type="checkbox" name="isBills" ${o.bills?.length ? 'checked' : ''}> 🧾 مبلغه بيتغير كل شهر (فاتورة: كهرباء، مياه، غاز...)</label>
+    <p class="muted small only-bills">بتكتب مبلغ الشهر من صفحة الالتزامات أول ما تعرفه.</p>
     <div class="field only-fixed"><label>المبلغ</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${o.amount ?? ''}"><span>${CUR}</span></div></div>
     <div class="field"><label>كل قد إيه</label>${chips('freq', [{ value: 'monthly', label: 'كل شهر' }, { value: 'weekly', label: 'كل أسبوع' }], o.freq)}</div>
     <div class="field only-monthly"><label>يوم كام في الشهر</label><input name="mday" type="number" min="1" max="31" value="${o.freq === 'monthly' ? o.day : 1}"></div>
@@ -490,9 +490,9 @@ export function obligationSheet(o = {}) {
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f);
-      const bills = d.isBills ? [...new Set(String(d.bills || '').split(/[,،\n]/).map((x) => x.trim()).filter(Boolean))] : [];
+      const bills = d.isBills ? (o.bills?.length ? o.bills : ['_']) : [];
       const amount = bills.length ? 0 : num(d.amount);
-      if (!d.name || (!bills.length && !(amount > 0))) { toast(d.isBills ? 'اكتب الاسم وأسماء الفواتير' : 'اكتب الاسم والمبلغ'); return; }
+      if (!d.name || (!bills.length && !(amount > 0))) { toast('اكتب الاسم والمبلغ'); return; }
       if (d.otype === 'transfer' && d.toAccountId === d.accountId) { toast('اختار حساب غير اللي بيتحوّل منه'); return; }
       D.put({ type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, toAccountId: d.otype === 'transfer' && d.toAccountId && d.toAccountId !== d.accountId ? d.toAccountId : '', categoryId: d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {}, part: o.part || {}, bills, billAmts: o.billAmts || {} });
       closeSheet(); toast('اتحفظ ✓');
@@ -924,7 +924,7 @@ export function billSheet(o, date, name) {
   const key = date.slice(0, 7), cur = o.billAmts?.[key]?.[name];
   openSheet(`
   <form id="bl">
-    <h3>🧾 ${esc(name)} · ${esc(o.name)}</h3>
+    <h3>🧾 ${name === '_' ? esc(o.name) : esc(name) + ' · ' + esc(o.name)}</h3>
     <p class="muted2">شهر ${esc(key)}</p>
     <div class="field"><label>مبلغ الفاتورة</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${cur ?? ''}" autofocus><span>${CUR}</span></div></div>
     <p class="muted small">سيبه فاضي لو لسه ماعرفتش المبلغ.</p>

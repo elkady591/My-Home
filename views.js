@@ -657,7 +657,7 @@ export function obligationsView(root) {
   ${list.map((o) => {
     const occ = D.occurrences(o, c.start, c.end);
     return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)}${o.toAccountId ? ' ← ' + accName(o.toAccountId) : ''} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.bills?.length ? D.sum(occ.map((d) => D.billsOf(o, d).amount)) : o.amount, { dec: 0 })}</span></button>
-      ${o.bills?.length && !o.paused ? occ.map((d) => `<div class="occ">${D.billsOf(o, d).list.map((b) => `<button class="pill ${b.amount === null ? 'bad' : ''}" data-bill="${o.id}|${d}|${esc(b.name)}">${b.amount === null ? '⚠️ ' + esc(b.name) + ' · اكتب المبلغ' : esc(b.name) + ' ' + money(b.amount, { dec: 0 })}</button>`).join('')}</div>`).join('') : ''}
+      ${o.bills?.length && !o.paused ? occ.map((d) => `<div class="occ">${D.billsOf(o, d).list.map((b) => `<button class="pill ${b.amount === null ? 'bad' : ''}" data-bill="${o.id}|${d}|${esc(b.name)}">${b.name === '_' ? (b.amount === null ? '⚠️ اكتب مبلغ الشهر' : '✏️ ' + money(b.amount, { dec: 0 })) : (b.amount === null ? '⚠️ ' + esc(b.name) + ' · اكتب المبلغ' : esc(b.name) + ' ' + money(b.amount, { dec: 0 }))}</button>`).join('')}</div>`).join('') : ''}
       ${o.paused ? '' : `<div class="occ">${occ.map((d) => due(o, d)).join('')}</div>`}</div>`;
   }).join('') || '<p class="empty">ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.</p>'}
   </section>
@@ -735,7 +735,7 @@ function instSection() {
       const sub = s.left > 0.5 ? `${money(s.monthly, { dec: 0 })} × ${s.months} · فاضل ${s.leftMonths} شهر${p.t000 ? ' · 000' : ''}` : '✅ خلّص';
       return `<button class="item" data-instgo="${p.id}"><span class="ic">${mark('🛒', 'box')}</span><span class="grow"><span class="t">${esc(p.item)}</span><span class="s">${sub}</span></span><span class="amtcol"><span class="num ${s.left > 0.5 ? 'out' : 'in'}">${money(s.left, { dec: 0 })}</span><small class="dt">${s.nextDate ? 'قسط ' + esc(fmtDay(s.nextDate)) : ''}</small></span></button>`;
     }).join('');
-    return `<section class="card jam"><div class="ch"><h2>🏢 ${esc(co.name)}</h2><span class="row gap"><button class="btn sm" data-instadd="${co.id}">➕ شراء</button><button class="btn sm" data-instco="${co.id}">✏️ تعديل</button></span></div>
+    return `<section class="card jam"><div class="ch"><h2>🏢 ${esc(co.name)}</h2><span class="row gap"><button class="btn sm pri" data-instadd="${co.id}">+ شراء</button><button class="btn sm" data-instco="${co.id}">✏️ تعديل</button></span></div>
       <div class="jbar"><i style="width:${pct}%"></i></div>
       <p class="muted small jline">المتاح ${money(cs.avail, { dec: 0 })} من ${money(co.limit, { dec: 0 })} · مستخدم ${money(cs.used, { dec: 0 })}</p>
       ${rows || '<p class="empty">مفيش عمليات على الشركة دي</p>'}</section>`;
