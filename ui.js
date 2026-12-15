@@ -34,6 +34,23 @@ window.addEventListener('popstate', (e) => {
     closeSheet(true);
   } else if (e.state?.sheet) history.back(); // a leftover marker: skip it
 });
+// Amount fields show thousands separators while typing (60,000). num() ignores the commas when the value is read.
+export function groupDigits(inp) {
+  if (inp.dataset.grp) return;
+  inp.dataset.grp = '1';
+  const fmt = () => {
+    let s = String(inp.value).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.');
+    const neg = s.trim().startsWith('-') ? '-' : '';
+    s = s.replace(/[^0-9.]/g, '');
+    const [i, ...r] = s.split('.');
+    const dec = r.length ? '.' + r.join('').slice(0, 2) : '';
+    inp.value = neg + (i ? Number(i).toLocaleString('en-US') : '') + dec;
+  };
+  inp.addEventListener('input', fmt);
+  fmt();
+}
+export const groupAll = (root) => root.querySelectorAll('input[inputmode="decimal"]').forEach(groupDigits);
+
 export function openSheet(html, mount) {
   const root = document.getElementById('sheet-root');
   if (!history.state?.sheet) history.pushState({ sheet: 1 }, '');
@@ -43,6 +60,7 @@ export function openSheet(html, mount) {
   root.querySelector('.sheet-back').onclick = closeSheet;
   root.querySelectorAll('[data-close]').forEach((b) => (b.onclick = closeSheet));
   sheetClose = mount?.(root.querySelector('.sheet')) || null;
+  groupAll(root);
   const first = root.querySelector('[autofocus]');
   if (first) setTimeout(() => first.focus(), 60);
 }

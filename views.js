@@ -1,5 +1,5 @@
 import * as D from './store.js';
-import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, csv, openSheet, closeSheet, chooseSheet, ico, accIcon } from './ui.js';
+import { esc, money, CUR, fmtDay, fmtFull, fmtWeekday, toast, chips, download, csv, openSheet, closeSheet, chooseSheet, ico, accIcon, groupAll } from './ui.js';
 import * as F from './forms.js';
 import { VERSION } from './version.js';
 import { locale, word } from './i18n.js';
@@ -724,6 +724,7 @@ export function budgets(root) {
   ${tb ? `<section class="hero slim"><div class="mini"><div><span>الميزانية</span><b class="num">${money(tb, { dec: 0 })}</b></div><div><span>اتصرف</span><b class="num">${money(D.sum(exp.map((t) => t.amount)), { dec: 0 })}</b></div></div></section>` : ''}
   <section class="card">${tree('expense', row)}</section>`}`;
   root.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_catkind', b.dataset.kind); budgets(root); }));
+  groupAll(root);
   if (kind === 'expense') root.querySelector('#mb').onsubmit = (e) => {
     e.preventDefault();
     const n = F.num(e.target.monthBudget.value);
@@ -758,6 +759,7 @@ export function wish(root) {
       <div class="mini dark"><div><span>من الفلوس المتاحة</span><b class="num">${si.liquid > 0 ? Math.round((p / si.liquid) * 100) : 0}%</b></div><div><span>المصروف اليومي بعدها</span><b class="num ${after < 0 ? 'out' : ''}">${money(after, { dec: 0 })}</b></div></div>
       <p class="center ${after < 0 ? 'bad' : 'muted'}">${after < 0 ? 'الفلوس مش هتكفي لحد القبض لو اشتريتها دلوقتي' : after < si.daily0 * 0.5 ? 'هتقلل مصروفكم اليومي للنص تقريباً، فكّر تأجلها لبعد القبض' : 'تمام، مش هتأثر كتير'}</p>`;
   };
+  groupAll(root);
   root.querySelector('#price').addEventListener('input', calc);
   calc();
 }
