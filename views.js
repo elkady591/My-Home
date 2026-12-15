@@ -641,6 +641,7 @@ export function obligationsView(root) {
   const tot = D.obligationTotals(c);
   const due = (o, d) => {
     const s = D.dueState(o, d);
+    if (o.bills?.length && !s.done && !(s.left > 0)) return '';
     if (s.done) return `<button class="pill ok" data-unpay="${o.id}|${d}">✓ ${fmtDay(d)}</button>`;
     const btn = `<button class="pill ${d < D.today() ? 'bad' : ''}" data-pay="${o.id}|${d}">${s.paid ? 'كمّل الدفع' : 'ادفع'} ${fmtDay(d)}</button>`;
     return s.paid ? `<span class="partial">اتدفع ${money(s.paid, { dec: 0 })} · باقي ${money(s.left, { dec: 0 })}</span>${btn}` : btn;
@@ -651,7 +652,8 @@ export function obligationsView(root) {
   <section class="card">
   ${list.map((o) => {
     const occ = D.occurrences(o, c.start, c.end);
-    return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)}${o.toAccountId ? ' ← ' + accName(o.toAccountId) : ''} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.amount, { dec: 0 })}</span></button>
+    return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)}${o.toAccountId ? ' ← ' + accName(o.toAccountId) : ''} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.bills?.length ? D.sum(occ.map((d) => D.billsOf(o, d).amount)) : o.amount, { dec: 0 })}</span></button>
+      ${o.bills?.length && !o.paused ? occ.map((d) => `<div class="occ">${D.billsOf(o, d).list.map((b) => `<button class="pill ${b.amount === null ? 'bad' : ''}" data-bill="${o.id}|${d}|${esc(b.name)}">${b.amount === null ? '⚠️ ' + esc(b.name) + ' · اكتب المبلغ' : esc(b.name) + ' ' + money(b.amount, { dec: 0 })}</button>`).join('')}</div>`).join('') : ''}
       ${o.paused ? '' : `<div class="occ">${occ.map((d) => due(o, d)).join('')}</div>`}</div>`;
   }).join('') || '<p class="empty">ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.</p>'}
   </section>
@@ -660,6 +662,7 @@ export function obligationsView(root) {
   bindJamiasSection(root);
   bindInstSection(root);
   root.querySelectorAll('[data-ob]').forEach((b) => (b.onclick = () => F.obligationSheet(D.get(b.dataset.ob))));
+  root.querySelectorAll('[data-bill]').forEach((b) => (b.onclick = () => { const [id, d, n] = b.dataset.bill.split('|'); F.billSheet(D.get(id), d, n); }));
   root.querySelectorAll('[data-unpay]').forEach((b) => (b.onclick = () => { const [id, d] = b.dataset.unpay.split('|'); F.unpayObligation(id, d); }));
   bindLists(root);
 }

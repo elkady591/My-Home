@@ -310,10 +310,20 @@ export function obligationOwner(o) {
 
 // One due date of an obligation: how much was paid for it, and what is left.
 // paid[date] closes it; part[date] lists every payment made towards it.
+// variable bills (electricity, water, gas...): each bill has its own amount per month, entered whenever it is known
+export function billsOf(o, date) {
+  const names = o.bills || [], amts = o.billAmts?.[(date || '').slice(0, 7)] || {};
+  const list = names.map((n) => ({ name: n, amount: amts[n] === undefined || amts[n] === '' ? null : +amts[n] || 0 }));
+  return { list, amount: sum(list.map((b) => b.amount || 0)), all: list.length > 0 && list.every((b) => b.amount !== null) };
+}
 export function dueState(o, date) {
   const ids = new Set([...(o.part?.[date] || []), o.paid?.[date]].filter(Boolean));
   const found = [...ids].map((id) => get(id)).filter((t) => t && !t.deleted);
   const paid = sum(found.map((t) => t.amount));
+  if (o.bills?.length) {
+    const b = billsOf(o, date), done = b.all && b.amount > 0 && paid >= b.amount;
+    return { done, paid, left: done ? 0 : Math.max(0, b.amount - paid), count: found.length, bills: b };
+  }
   const done = !!o.paid?.[date] || (paid > 0 && paid >= o.amount);
   return { done, paid: done && !found.length ? o.amount : paid, left: done ? 0 : o.amount - paid, count: found.length };
 }

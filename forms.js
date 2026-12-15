@@ -445,7 +445,9 @@ export function obligationSheet(o = {}) {
   <form id="ob" data-f="${o.freq}">
     <h3>${o.id ? 'تعديل الالتزام' : 'التزام جديد'}</h3>
     <div class="field"><label>الاسم</label><input name="name" value="${esc(o.name || '')}" placeholder="إيجار، قسط العربية، جمعية..." ${o.id ? '' : 'autofocus'}></div>
-    <div class="field"><label>المبلغ</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${o.amount ?? ''}"><span>${CUR}</span></div></div>
+    <label class="check"><input type="checkbox" name="isBills" ${o.bills?.length ? 'checked' : ''}> 🧾 فواتير مبلغها بيتغير كل شهر (كهرباء، مياه، غاز...)</label>
+    <div class="field only-bills"><label>أسماء الفواتير <small class="muted">(افصل بينهم بفاصلة)</small></label><input name="bills" value="${esc((o.bills || ['كهرباء', 'مياه', 'غاز']).join('، '))}"><small class="muted">بتكتب مبلغ كل فاتورة لوحدها في أي وقت من الصفحة.</small></div>
+    <div class="field only-fixed"><label>المبلغ</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${o.amount ?? ''}"><span>${CUR}</span></div></div>
     <div class="field"><label>كل قد إيه</label>${chips('freq', [{ value: 'monthly', label: 'كل شهر' }, { value: 'weekly', label: 'كل أسبوع' }], o.freq)}</div>
     <div class="field only-monthly"><label>يوم كام في الشهر</label><input name="mday" type="number" min="1" max="31" value="${o.freq === 'monthly' ? o.day : 1}"></div>
     <div class="field only-weekly"><label>أنهي يوم</label><select name="wday">${WD.map((w, i) => `<option value="${i}" ${o.freq === 'weekly' && +o.day === i ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
@@ -478,15 +480,18 @@ export function obligationSheet(o = {}) {
     selMain.onchange = () => fillSub(false);
     const toggleTr = () => { const tr = f.otype.value === 'transfer'; f.querySelectorAll('.only-notransfer').forEach((x) => { x.style.display = tr ? 'none' : ''; }); f.querySelectorAll('.only-transfer').forEach((x) => { x.style.display = tr ? '' : 'none'; }); f.querySelector('#obFrom').textContent = tr ? 'بيتحوّل من' : 'بيتدفع من'; };
     f.addEventListener('change', (e) => { if (e.target.name === 'otype') toggleTr(); }); toggleTr();
+    const toggleBills = () => { const b = f.isBills.checked; f.querySelectorAll('.only-bills').forEach((x) => { x.style.display = b ? '' : 'none'; }); f.querySelectorAll('.only-fixed').forEach((x) => { x.style.display = b ? 'none' : ''; }); };
+    f.isBills.addEventListener('change', toggleBills); toggleBills();
     selSub.onchange = () => { hid.value = selSub.value || mainRec(selMain.value)?.id || ''; };
     f.addEventListener('change', (e) => { if (e.target.name === 'freq') f.dataset.f = e.target.value; });
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f);
-      const amount = num(d.amount);
-      if (!d.name || !(amount > 0)) { toast('اكتب الاسم والمبلغ'); return; }
+      const bills = d.isBills ? [...new Set(String(d.bills || '').split(/[,،\n]/).map((x) => x.trim()).filter(Boolean))] : [];
+      const amount = bills.length ? 0 : num(d.amount);
+      if (!d.name || (!bills.length && !(amount > 0))) { toast(d.isBills ? 'اكتب الاسم وأسماء الفواتير' : 'اكتب الاسم والمبلغ'); return; }
       if (d.otype === 'transfer' && d.toAccountId === d.accountId) { toast('اختار حساب غير اللي بيتحوّل منه'); return; }
-      D.put({ type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, toAccountId: d.otype === 'transfer' && d.toAccountId && d.toAccountId !== d.accountId ? d.toAccountId : '', categoryId: d.otype === 'transfer' ? '' : d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {}, part: o.part || {} });
+      D.put({ type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, toAccountId: d.otype === 'transfer' && d.toAccountId && d.toAccountId !== d.accountId ? d.toAccountId : '', categoryId: d.otype === 'transfer' ? '' : d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {}, part: o.part || {}, bills, billAmts: o.billAmts || {} });
       closeSheet(); toast('اتحفظ ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
@@ -509,7 +514,7 @@ export function payObligation(id, date) {
   <form id="pay">
     <h3>${o.toAccountId ? '🔁 تحويل' : 'دفع'} ${esc(o.name)}</h3>${o.toAccountId ? `<p class="muted2">لحساب ${esc(D.get(o.toAccountId)?.name || '—')}</p>` : ''}
     <p class="muted">المستحق يوم ${new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' }).format(D.parseISO(date))}</p>
-    ${s0.paid ? `<p class="note">دفعت قبل كده ${money(s0.paid, { dec: 0 })} من ${money(o.amount, { dec: 0 })}</p>` : ''}
+    ${s0.paid ? `<p class="note">دفعت قبل كده ${money(s0.paid, { dec: 0 })} من ${money(o.bills?.length ? D.billsOf(o, date).amount : o.amount, { dec: 0 })}</p>` : ''}
     <div class="amount"><input name="amount" inputmode="decimal" value="${left}"><span>${CUR}</span></div>
     <label class="check" id="partbox" hidden><input type="checkbox" name="partial" checked> ده جزء بس، والباقي لسه عليّا</label>
     <div class="field"><label>${o.toAccountId ? 'هتحوّل من أنهي حساب؟' : 'هتدفع من أنهي حساب؟'}</label>
@@ -906,6 +911,31 @@ export function instPay(p) {
       await D.put({ type: 'txn', kind: 'expense', amount: a, accountId: d.accountId, categoryId: p.categoryId || '', personId: acc && acc.owner !== 'shared' ? acc.owner : D.S.me, date: d.date || D.today(), note: `قسط ${p.item}`, instId: p.id, createdAt: Date.now() });
       D.put({ ...D.get(p.id), accountId: d.accountId });
       closeSheet(); toast('اتسجّل القسط ✓');
+    };
+  });
+}
+
+// the amount of one bill for one due date (any time it becomes known; empty = not known yet)
+export function billSheet(o, date, name) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
+  const key = date.slice(0, 7), cur = o.billAmts?.[key]?.[name];
+  openSheet(`
+  <form id="bl">
+    <h3>🧾 ${esc(name)} · ${esc(o.name)}</h3>
+    <p class="muted2">شهر ${esc(key)}</p>
+    <div class="field"><label>مبلغ الفاتورة</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${cur ?? ''}" autofocus><span>${CUR}</span></div></div>
+    <p class="muted small">سيبه فاضي لو لسه ماعرفتش المبلغ.</p>
+    <div class="row gap"><button class="btn pri grow">حفظ</button></div>
+  </form>`, (s) => {
+    const f = s.querySelector('#bl');
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const raw = String(formData(f).amount || '').trim(), n = num(raw);
+      const cu = D.get(o.id) || o, all = { ...(cu.billAmts || {}) }, m = { ...(all[key] || {}) };
+      if (raw === '') delete m[name]; else m[name] = n;
+      all[key] = m;
+      D.put({ ...cu, billAmts: all });
+      closeSheet(); toast('اتحفظ ✓');
     };
   });
 }
