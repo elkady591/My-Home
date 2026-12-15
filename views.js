@@ -709,18 +709,15 @@ function jamiasSection() {
 }
 function bindJamiasSection(root) {
   root.querySelector('#jfrom')?.addEventListener('click', () => F.jamiaFromAccount());
-  root.querySelectorAll('[data-jamgo]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_jamid', b.dataset.jamgo); location.hash = '#jamia'; }));
+  root.querySelectorAll('[data-jamgo]').forEach((b) => (b.onclick = () => jamiaDetailSheet(D.get(b.dataset.jamgo))));
 }
 
-// the page of one jamia
-export function jamiaView(root) {
-  const j = D.get(sessionStorage.getItem('bitna_jamid'));
-  if (!j || j.type !== 'jamia' || j.deleted) { location.hash = '#obligations'; return; }
+// everything about one jamia: progress, what is left, when you collect, and the instalments paid
+function jamiaBodyHTML(j) {
   const s = D.jamiaState(j), pct = s.total ? Math.min(100, (s.paid / s.total) * 100) : 0;
   const when = s.collected ? `✅ اتقبضت ${esc(fmtDay(s.collectedOn))}` : `📅 القبض ${esc(fmtDay(s.collectDate))}${jamYear(s.collectDate)} · ${s.monthsToCollect ? 'فاضل ' + s.monthsToCollect + ' شهر' : 'الشهر ده'}`;
   const pays = [...s.pays].sort((a, b) => b.date.localeCompare(a.date));
-  root.innerHTML = `
-  ${top(esc(j.name), { back: '#obligations', actions: `<button class="ib" id="jedit" aria-label="تعديل">${ico('note')}</button>` })}
+  return `
   <section class="hero slim"><div class="mini three"><div><span>اتدفع</span><b class="num">${money(s.paid, { dec: 0 })}</b></div><div><span>الباقي</span><b class="num">${money(s.left, { dec: 0 })}</b></div><div><span>فاضل</span><b class="num">${s.leftMonths} شهر</b></div></div></section>
   <section class="card jam">
     <div class="jbar"><i style="width:${pct}%"></i></div>
@@ -730,9 +727,23 @@ export function jamiaView(root) {
     <div class="row gap">${s.left ? `<button class="btn pri grow" id="jpay">💸 ادفع قسط</button>` : ''}${s.collected ? '' : `<button class="btn grow" id="jcol">💰 قبضت</button>`}</div>
   </section>
   <section class="card"><div class="ch"><h2>الأقساط اللي اتدفعت</h2></div>${pays.map((t) => `<button class="item" data-txn="${t.id}"><span class="ic">${mark('💸', 'swap')}</span><span class="grow"><span class="t">قسط</span><span class="s">${accName(t.accountId)}</span></span><span class="amtcol"><span class="num out">${money(t.amount, { dec: 0 })}</span><small class="dt">${esc(fmtDay(t.date))}</small></span></button>`).join('') || '<p class="empty">لسه ما اتسجّلش قسط من هنا</p>'}</section>`;
-  root.querySelector('#jedit').onclick = () => F.jamiaSheet(j);
-  root.querySelector('#jpay')?.addEventListener('click', () => F.jamiaMove(j, 'pay'));
-  root.querySelector('#jcol')?.addEventListener('click', () => F.jamiaMove(j, 'collect'));
+}
+function bindJamiaBody(el, j) {
+  el.querySelector('#jedit')?.addEventListener('click', () => F.jamiaSheet(j));
+  el.querySelector('#jpay')?.addEventListener('click', () => F.jamiaMove(j, 'pay'));
+  el.querySelector('#jcol')?.addEventListener('click', () => F.jamiaMove(j, 'collect'));
+  el.querySelectorAll('[data-txn]').forEach((b) => (b.onclick = () => F.txnSheet(D.get(b.dataset.txn))));
+}
+// opens over the obligations page, so it does not depend on any page change
+function jamiaDetailSheet(j) {
+  openSheet(`<h3>🤝 ${esc(j.name)}</h3><div class="jamsheet">${jamiaBodyHTML(j)}</div><button class="btn full" id="jedit">✏️ تعديل الجمعية</button>`, (s) => bindJamiaBody(s, j));
+}
+// the same page, when it is opened by address (#jamia)
+export function jamiaView(root) {
+  const j = D.get(sessionStorage.getItem('bitna_jamid'));
+  if (!j || j.type !== 'jamia' || j.deleted) { location.hash = '#obligations'; return; }
+  root.innerHTML = `${top(esc(j.name), { back: '#obligations', actions: `<button class="ib" id="jedit" aria-label="تعديل">${ico('note')}</button>` })}${jamiaBodyHTML(j)}`;
+  bindJamiaBody(root, j);
   bindLists(root);
 }
 

@@ -608,3 +608,5 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .jbar { height: 8px; border-radius: 6px; background: var(--bg); overflow: hidden; margin: 6px 4px 10px; }
 .jbar i { display: block; height: 100%; background: var(--pri); border-radius: 6px; }
 .jmini { margin: 0 0 8px; } .jline { margin: 4px 4px 10px; }
+.jamsheet { max-height: 62vh; overflow-y: auto; margin: 0 -4px 10px; padding: 0 4px; }
+.jamsheet .card { box-shadow: none; border: 1px solid var(--line, #e4ebe9); }
