@@ -175,7 +175,8 @@ export function withSubs(map) {
 export const obligations = () => all('obligation');
 // A loan (سلفة): money lent out of an account. Not an expense; it stays visible until paid back into an account.
 export const loans = () => all('loan');
-export const loansOut = () => sum(loans().filter((l) => !l.repaid).map((l) => l.amount));
+export const loansOut = () => sum(loans().filter((l) => !l.repaid && l.dir !== 'in').map((l) => l.amount));
+export const loansIn = () => sum(loans().filter((l) => !l.repaid && l.dir === 'in').map((l) => l.amount));
 export const isLiquid = (a) => !a.excluded && (a.inSpend ?? ['cash', 'bank', 'wallet'].includes(a.kind));
 
 export const sum = (arr) => arr.reduce((s, x) => s + (+x || 0), 0);
@@ -196,8 +197,10 @@ function computed() {
   }
   for (const l of loans()) {
     const amt = +l.amount || 0;
-    bal.set(l.accountId, (bal.get(l.accountId) || 0) - amt);
-    if (l.repaid) { const to = l.repaidAccountId || l.accountId; bal.set(to, (bal.get(to) || 0) + amt); }
+    const sg = l.dir === 'in' ? 1 : -1; // lent out (default) takes money from the account; borrowed puts money in
+    // no account = an old loan that never touched any balance of yours
+    if (l.accountId) bal.set(l.accountId, (bal.get(l.accountId) || 0) + sg * amt);
+    if (l.repaid) { const to = l.repaidAccountId ?? l.accountId; if (to) bal.set(to, (bal.get(to) || 0) - sg * amt); }
   }
   const places = new Set(), lists = new Set();
   for (const t of txns()) if (t.place) places.add(t.place);

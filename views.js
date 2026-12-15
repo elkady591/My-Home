@@ -208,7 +208,8 @@ export function home(root) {
     ${recent.length ? recent.map((t) => txnRow(t, false, true)).join('') : '<p class="empty">لسه مفيش حركات</p>'}
   </section>`;
   bindLists(root);
-  root.querySelector('#addLoan')?.addEventListener('click', () => F.loanSheet());
+  root.querySelector('#addLoan')?.addEventListener('click', () => { sessionStorage.setItem('bitna_loantab', 'out'); F.loanSheet(); });
+  root.querySelector('#oweLink')?.addEventListener('click', () => sessionStorage.setItem('bitna_loantab', 'in'));
   root.querySelectorAll('[data-quick]').forEach((b) => (b.onclick = () => F.txnSheet({}, { kind: 'expense', categoryId: b.dataset.quick })));
   root.querySelector('#addTask').onclick = () => F.taskSheet();
   root.querySelectorAll('[data-who]').forEach((b) => (b.onclick = () => { localStorage.setItem('bitna_who', b.dataset.who); home(root); }));
@@ -486,7 +487,7 @@ export function more(root) {
     ['#calendar', 'calendar', 'النتيجة الشهرية', 'مصروف كل يوم على التقويم'],
     ['#report', 'chart', 'التقارير', 'صرفتوا إيه وفين في أي فترة'],
     ['#obligations', 'repeat', 'الالتزامات', 'إيجار، أقساط، جمعيات'],
-    ['#loans', 'swap', 'السلف', 'فلوس سلّفتها لحد ولسه ماردّتش'],
+    ['#loans', 'swap', 'السلف', 'اللي سلّفته واللي استلفته'],
     ['#budgets', 'target', 'البنود والميزانيات', 'حد لكل بند في الشهر'],
     ['#wish', 'bag', 'عايز أشتري', 'تساوي كام يوم من مصروفكم؟'],
     ['#import', 'file', 'تصدير واستيراد CSV', 'ملف Excel، أو هات بياناتك من AndroMoney'],
@@ -662,25 +663,31 @@ export function obligationsView(root) {
 
 // ================= LOANS (سلف) =================
 function loansCard() {
-  const open = D.loans().filter((l) => !l.repaid);
+  const open = D.loans().filter((l) => !l.repaid && l.dir !== 'in');
+  const owe = D.loansIn();
   const by = new Map(); for (const l of open) by.set(l.who, (by.get(l.who) || 0) + (+l.amount || 0));
   return `<section class="card"><div class="ch"><h2>💸 سلف عند الناس</h2><span><button class="pill" id="addLoan">+ سلفة</button> <a href="#loans">الكل</a></span></div>
     ${open.length ? '' : '<p class="empty">مفيش سلف مفتوحة 🎉</p>'}
     ${open.length ? `<div class="hero slim"><div class="mini three"><div><span>الإجمالي</span><b class="num">${money(D.loansOut(), { dec: 0 })}</b></div><div><span>عدد السلف</span><b class="num">${open.length}</b></div><div><span>أشخاص</span><b class="num">${by.size}</b></div></div></div>` : ''}
+    ${owe > 0 ? `<a class="item" href="#loans" id="oweLink"><span class="ic">${mark('🤲', 'swap')}</span><span class="grow"><span class="t">عليّا للناس</span></span><span class="num out">${money(owe, { dec: 0 })}</span></a>` : ''}
     ${[...by.entries()].slice(0, 3).map(([w, a]) => `<div class="item"><span class="ic">${mark('🤝', 'swap')}</span><span class="grow"><span class="t">${esc(w)}</span></span><span class="num out">${money(a, { dec: 0 })}</span></div>`).join('')}
   </section>`;
 }
 
 export function loansView(root) {
-  const all = D.loans().sort((a, b) => b.date.localeCompare(a.date));
+  const tab = sessionStorage.getItem('bitna_loantab') === 'in' ? 'in' : 'out';
+  const all = D.loans().filter((l) => (l.dir === 'in' ? 'in' : 'out') === tab).sort((a, b) => b.date.localeCompare(a.date));
   const open = all.filter((l) => !l.repaid), done = all.filter((l) => l.repaid);
-  const row = (l) => `<button class="item" data-loan="${l.id}"><span class="ic">${mark(l.repaid ? '✅' : '💸', l.repaid ? 'target' : 'swap')}</span><span class="grow"><span class="t">${esc(l.who)}</span><span class="s">${accName(l.accountId)}${l.note ? ' · ' + esc(l.note) : ''}</span></span><span class="amtcol"><span class="num ${l.repaid ? 'in' : 'out'}">${money(l.amount, { dec: 0 })}</span><small class="dt">${esc(fmtDay(l.repaid ? l.repaidDate : l.date))}</small></span></button>`;
+  const b = tab === 'in';
+  const row = (l) => `<button class="item" data-loan="${l.id}"><span class="ic">${mark(l.repaid ? '✅' : (b ? '🤲' : '💸'), l.repaid ? 'star' : 'swap')}</span><span class="grow"><span class="t">${esc(l.who)}</span><span class="s">${l.accountId ? accName(l.accountId) : '🕰️ من غير حساب'}${l.note ? ' · ' + esc(l.note) : ''}</span></span><span class="amtcol"><span class="num ${l.repaid ? 'in' : 'out'}">${money(l.amount, { dec: 0 })}</span><small class="dt">${esc(fmtDay(l.repaid ? l.repaidDate : l.date))}</small></span></button>`;
   root.innerHTML = `
   ${top('السلف', { back: true })}
-  <section class="hero slim"><div class="mini three"><div><span>عند الناس</span><b class="num">${money(D.loansOut(), { dec: 0 })}</b></div><div><span>سلف مفتوحة</span><b class="num">${open.length}</b></div><div><span>اتسدّدت</span><b class="num">${done.length}</b></div></div></section>
-  <section class="card"><div class="ch"><h2>لسه ماتردّتش</h2></div>${open.map(row).join('') || '<p class="empty">مفيش سلف مفتوحة 🎉 لما تسلّف حد، سجّلها هنا وهتفضل ظاهرة لحد ما يرجّعها.</p>'}</section>
-  ${done.length ? `<section class="card"><div class="ch"><h2>اتردّت ✅</h2></div>${done.map(row).join('')}</section>` : ''}`;
-  root.querySelectorAll('[data-loan]').forEach((b) => (b.onclick = () => F.loanSheet(D.get(b.dataset.loan))));
+  <div class="seg">${[['out', '💸 ليّا عند الناس'], ['in', '🤲 عليّا للناس']].map(([k, t]) => `<button data-ltab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>
+  <section class="hero slim"><div class="mini three"><div><span>${b ? 'عليّا' : 'عند الناس'}</span><b class="num">${money(b ? D.loansIn() : D.loansOut(), { dec: 0 })}</b></div><div><span>مفتوحة</span><b class="num">${open.length}</b></div><div><span>اتسدّدت</span><b class="num">${done.length}</b></div></div></section>
+  <section class="card"><div class="ch"><h2>${b ? 'لسه ماسدّدتهاش' : 'لسه ماتردّتش'}</h2></div>${open.map(row).join('') || `<p class="empty">${b ? 'مفيش حاجة عليك 🎉' : 'مفيش سلف مفتوحة 🎉 لما تسلّف حد، سجّلها هنا وهتفضل ظاهرة لحد ما يرجّعها.'}</p>`}</section>
+  ${done.length ? `<section class="card"><div class="ch"><h2>اتسدّدت ✅</h2></div>${done.map(row).join('')}</section>` : ''}`;
+  root.querySelectorAll('[data-ltab]').forEach((x) => (x.onclick = () => { sessionStorage.setItem('bitna_loantab', x.dataset.ltab); loansView(root); }));
+  root.querySelectorAll('[data-loan]').forEach((x) => (x.onclick = () => F.loanSheet(D.get(x.dataset.loan))));
 }
 
 // ================= BUDGETS =================

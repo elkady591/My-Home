@@ -620,55 +620,58 @@ export function categorySheet(c = {}, onDone) {
 export { money };
 
 // ---------- loans (سلف) ----------
+// dir 'out' = I lent someone; dir 'in' = I borrowed from someone.
 export function loanSheet(l = {}) {
   if (D.isLimited() && l.accountId && !D.canEditAccount(D.get(l.accountId))) { toast('للقراءة بس 👀'); return; }
-  l = { date: D.today(), ...l };
+  l = { date: D.today(), dir: sessionStorage.getItem('bitna_loantab') === 'in' ? 'in' : 'out', ...l };
   const accs = D.accounts().filter((a) => (!a.archived && D.canEditAccount(a)) || a.id === l.accountId);
-  const paid = !!l.repaid;
+  const paid = !!l.repaid, b = l.dir === 'in';
   openSheet(`
   <form id="ln">
-    <h3>${l.id ? 'تعديل السلفة' : '💸 سلفة جديدة'}</h3>
-    <div class="field"><label>اتسلّف مين</label><input name="who" value="${esc(l.who || '')}" placeholder="اسم الشخص" ${l.id ? '' : 'autofocus'}></div>
+    <h3>${l.id ? (b ? 'تعديل الاستلاف' : 'تعديل السلفة') : (b ? '🤲 استلفت من حد' : '💸 سلّفت حد')}</h3>
+    ${l.id ? '' : `<div class="field">${chips('dir', [{ value: 'out', label: '💸 سلّفت حد' }, { value: 'in', label: '🤲 استلفت من حد' }], l.dir, 'seg')}</div>`}
+    <div class="field"><label>${b ? 'استلفت من مين' : 'اتسلّف مين'}</label><input name="who" value="${esc(l.who || '')}" placeholder="اسم الشخص" ${l.id ? '' : 'autofocus'}></div>
     <div class="field"><label>المبلغ</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${l.amount ?? ''}"><span>${CUR}</span></div></div>
-    <div class="field"><label>طلعت من حساب</label><select name="accountId">${accOptions(accs, l.accountId || localStorage.getItem('bitna_lastAcc'))}</select></div>
+    <div class="field"><label>${b ? 'دخلت على حساب' : 'طلعت من حساب'}</label><select name="accountId"><option value="" ${l.id && !l.accountId ? 'selected' : ''}>🕰️ من غير حساب (قديمة)</option>${accOptions(accs, l.id ? l.accountId : (l.accountId || localStorage.getItem('bitna_lastAcc')))}</select></div>
     <div class="field"><label>التاريخ</label><input type="date" name="date" value="${l.date}"></div>
     <div class="field"><label>ملاحظة</label><input name="note" value="${esc(l.note || '')}" placeholder="اختياري"></div>
-    ${paid ? `<p class="muted2">✅ اتسدّدت ${esc(l.repaidDate || '')} في ${esc(D.get(l.repaidAccountId || l.accountId)?.name || '—')}</p>` : ''}
-    <div class="row gap"><button class="btn pri grow">حفظ</button>${l.id && !paid ? '<button type="button" class="btn" id="back">✅ رجّعها</button>' : ''}${l.id && paid ? '<button type="button" class="btn" id="undo">↩️ الغي السداد</button>' : ''}${l.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
+    ${paid ? `<p class="muted2">✅ اتسدّدت ${esc(l.repaidDate || '')} ${b ? 'من' : 'في'} ${esc(D.get(l.repaidAccountId ?? l.accountId)?.name || 'من غير حساب')}</p>` : ''}
+    <div class="row gap"><button class="btn pri grow">حفظ</button>${l.id && !paid ? `<button type="button" class="btn" id="back">${b ? '✅ رجّعتها' : '✅ رجّعها'}</button>` : ''}${l.id && paid ? '<button type="button" class="btn" id="undo">↩️ الغي السداد</button>' : ''}${l.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
   </form>`, (s) => {
     const f = s.querySelector('#ln');
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f); const amount = num(d.amount);
       if (!d.who || !(amount > 0)) { toast('اكتب الاسم والمبلغ'); return; }
-      localStorage.setItem('bitna_lastAcc', d.accountId);
-      D.put({ ...l, type: 'loan', who: d.who, amount, accountId: d.accountId, date: d.date || D.today(), note: d.note, personId: l.personId || D.S.me });
+      if (d.accountId) localStorage.setItem('bitna_lastAcc', d.accountId);
+      D.put({ ...l, type: 'loan', dir: l.id ? l.dir : (d.dir === 'in' ? 'in' : 'out'), who: d.who, amount, accountId: d.accountId, date: d.date || D.today(), note: d.note, personId: l.personId || D.S.me });
       closeSheet(); toast('اتحفظ ✓');
     };
     s.querySelector('#back')?.addEventListener('click', () => repaySheet(l));
     s.querySelector('#undo')?.addEventListener('click', () => { D.put({ ...l, repaid: false, repaidDate: '', repaidAccountId: '' }); closeSheet(); toast('اتلغى السداد'); });
     s.querySelector('#del')?.addEventListener('click', async () => {
-      if (!(await confirmSheet('تمسح السلفة دي؟ (الفلوس هترجع للحساب كأنها ما خرجتش)', 'امسح'))) return;
+      if (!(await confirmSheet('تمسح ده؟ (الفلوس هترجع للحساب كأنها ما اتحركتش)', 'امسح'))) return;
       D.remove(l.id); toast('اتمسح');
     });
   });
 }
 
 function repaySheet(l) {
+  const b = l.dir === 'in';
   const accs = D.accounts().filter((a) => (!a.archived && D.canEditAccount(a)) || a.id === l.accountId);
   openSheet(`
   <form id="rp">
-    <h3>✅ رجّعها ${esc(l.who)}</h3>
+    <h3>${b ? '✅ رجّعت لـ' : '✅ رجّعها'} ${esc(l.who)}</h3>
     <p class="muted2">${money(l.amount, { dec: 0 })} ${CUR}</p>
-    <div class="field"><label>الفلوس رجعت على حساب</label><select name="accountId">${accOptions(accs, l.accountId)}</select></div>
-    <div class="field"><label>تاريخ الرد</label><input type="date" name="date" value="${D.today()}"></div>
-    <div class="row gap"><button class="btn pri grow">تأكيد الرد</button></div>
+    <div class="field"><label>${b ? 'الفلوس طلعت من حساب' : 'الفلوس رجعت على حساب'}</label><select name="accountId"><option value="">🕰️ من غير حساب</option>${accOptions(accs, l.accountId || accs[0]?.id)}</select></div>
+    <div class="field"><label>${b ? 'تاريخ السداد' : 'تاريخ الرد'}</label><input type="date" name="date" value="${D.today()}"></div>
+    <div class="row gap"><button class="btn pri grow">${b ? 'تأكيد السداد' : 'تأكيد الرد'}</button></div>
   </form>`, (s) => {
     const f = s.querySelector('#rp');
     f.onsubmit = (e) => {
       e.preventDefault(); const d = formData(f);
       D.put({ ...l, repaid: true, repaidDate: d.date || D.today(), repaidAccountId: d.accountId });
-      closeSheet(); toast('اتسجّل الرد ✓');
+      closeSheet(); toast('اتسجّل ✓');
     };
   });
 }
