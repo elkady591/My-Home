@@ -300,7 +300,9 @@ export function occurrences(o, a, b) {
       if (d >= a) res.push(iso(d));
     }
   }
-  return res;
+  // dues before the "obligations start from" date were paid before the app, so they are not tracked
+  const from = settings().oblFrom;
+  return from ? res.filter((d) => d >= from) : res;
 }
 
 // Whose pocket an obligation comes out of: the owner of the account it is usually paid from.

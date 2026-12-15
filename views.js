@@ -635,7 +635,10 @@ export function report(root) {
 
 // ================= OBLIGATIONS =================
 export function obligationsView(root) {
-  const c = D.cycle();
+  const from = D.settings().oblFrom || '';
+  // if the start date is in a coming cycle, show that cycle (so the buttons say e.g. "ادفع 1 يناير")
+  let c = D.cycle();
+  if (from && D.parseISO(from) > c.end) c = D.cycle(D.parseISO(from));
   const list = D.obligations().sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || a.name.localeCompare(b.name, 'ar'));
   const WD = ['الأحد', 'الإتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   const tot = D.obligationTotals(c);
@@ -649,6 +652,7 @@ export function obligationsView(root) {
   root.innerHTML = `
   ${top('الالتزامات', { back: true })}
   <section class="hero slim"><div class="mini three"><div><span>الإجمالي</span><b class="num">${money(tot.total, { dec: 0 })}</b></div><div><span>اتدفع</span><b class="num">${money(tot.paid, { dec: 0 })}</b></div><div><span>الباقي</span><b class="num">${money(tot.left, { dec: 0 })}</b></div></div><p class="muted2 small">الدورة دي: ${fmtDay(D.iso(c.start))} – ${fmtDay(D.iso(c.end))}</p></section>
+  <div class="row gap"><button class="pill" id="oblfrom">📌 الالتزامات بتبدأ من ${from ? esc(fmtDay(from)) + jamYear(from) : 'أول ما أسجّل'} ✏️</button></div>
   <section class="card">
   ${list.map((o) => {
     const occ = D.occurrences(o, c.start, c.end);
@@ -662,6 +666,7 @@ export function obligationsView(root) {
   bindJamiasSection(root);
   bindInstSection(root);
   root.querySelectorAll('[data-ob]').forEach((b) => (b.onclick = () => F.obligationSheet(D.get(b.dataset.ob))));
+  root.querySelector('#oblfrom')?.addEventListener('click', () => F.oblFromSheet());
   root.querySelectorAll('[data-bill]').forEach((b) => (b.onclick = () => { const [id, d, n] = b.dataset.bill.split('|'); F.billSheet(D.get(id), d, n); }));
   root.querySelectorAll('[data-unpay]').forEach((b) => (b.onclick = () => { const [id, d] = b.dataset.unpay.split('|'); F.unpayObligation(id, d); }));
   bindLists(root);

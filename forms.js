@@ -942,3 +942,21 @@ export function billSheet(o, date, name) {
     };
   });
 }
+
+// "I paid everything before this date outside the app": obligations are only tracked from here on
+export function oblFromSheet() {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
+  const cur = D.settings().oblFrom || '';
+  openSheet(`
+  <form id="of">
+    <h3>📌 الالتزامات بتبدأ من</h3>
+    <p class="muted small">اللي ميعاده قبل التاريخ ده اعتبره اتدفع قبل البرنامج، فمش هيظهر ولا هيتخصم.</p>
+    <div class="field"><input type="date" name="from" value="${cur}"></div>
+    <div class="row gap"><button class="btn pri grow">حفظ</button>${cur ? '<button type="button" class="btn danger" id="clr">شيل التاريخ</button>' : ''}</div>
+  </form>`, (s) => {
+    const f = s.querySelector('#of');
+    const save = (v) => { D.put({ ...D.settings(), type: 'settings', id: 'settings', oblFrom: v }); closeSheet(); toast('اتحفظ ✓'); };
+    f.onsubmit = (e) => { e.preventDefault(); save(formData(f).from || ''); };
+    s.querySelector('#clr')?.addEventListener('click', () => save(''));
+  });
+}
