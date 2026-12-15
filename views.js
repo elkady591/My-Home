@@ -655,8 +655,10 @@ export function obligationsView(root) {
       ${o.paused ? '' : `<div class="occ">${occ.map((d) => due(o, d)).join('')}</div>`}</div>`;
   }).join('') || '<p class="empty">ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.</p>'}
   </section>
-  ${jamiasSection()}`;
+  ${jamiasSection()}
+  ${instSection()}`;
   bindJamiasSection(root);
+  bindInstSection(root);
   root.querySelectorAll('[data-ob]').forEach((b) => (b.onclick = () => F.obligationSheet(D.get(b.dataset.ob))));
   root.querySelectorAll('[data-unpay]').forEach((b) => (b.onclick = () => { const [id, d] = b.dataset.unpay.split('|'); F.unpayObligation(id, d); }));
   bindLists(root);
@@ -710,6 +712,50 @@ function jamiasSection() {
 function bindJamiasSection(root) {
   root.querySelector('#jfrom')?.addEventListener('click', () => F.jamiaFromAccount());
   root.querySelectorAll('[data-jamgo]').forEach((b) => (b.onclick = () => jamiaDetailSheet(D.get(b.dataset.jamgo))));
+}
+
+// ================= INSTALMENT COMPANIES =================
+function instSection() {
+  const cos = D.instCos().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+  const card = (co) => {
+    const cs = D.instCoState(co), pct = co.limit ? Math.min(100, Math.max(0, (cs.used / co.limit) * 100)) : 0;
+    const rows = cs.plans.map((p) => {
+      const s = D.instState(p);
+      const sub = s.left > 0.5 ? `${money(s.monthly, { dec: 0 })} × ${s.months} · فاضل ${s.leftMonths} شهر${p.t000 ? ' · 000' : ''}` : '✅ خلّص';
+      return `<button class="item" data-instgo="${p.id}"><span class="ic">${mark('🛒', 'box')}</span><span class="grow"><span class="t">${esc(p.item)}</span><span class="s">${sub}</span></span><span class="amtcol"><span class="num ${s.left > 0.5 ? 'out' : 'in'}">${money(s.left, { dec: 0 })}</span><small class="dt">${s.nextDate ? 'قسط ' + esc(fmtDay(s.nextDate)) : ''}</small></span></button>`;
+    }).join('');
+    return `<section class="card jam"><div class="ch"><h2>🏢 ${esc(co.name)}</h2><button class="btn sm" data-instco="${co.id}">✏️</button></div>
+      <div class="jbar"><i style="width:${pct}%"></i></div>
+      <p class="muted small jline">المتاح ${money(cs.avail, { dec: 0 })} من ${money(co.limit, { dec: 0 })} · مستخدم ${money(cs.used, { dec: 0 })}</p>
+      ${rows || '<p class="empty">مفيش عمليات على الشركة دي</p>'}</section>`;
+  };
+  return `${cos.map(card).join('')}<section class="card"><div class="ch"><h2>🛒 التقسيط</h2></div><div class="row gap"><button class="btn grow" id="iplan">🛒 عملية تقسيط</button><button class="btn grow" id="ico">🏢 شركة جديدة</button></div></section>`;
+}
+function bindInstSection(root) {
+  root.querySelector('#iplan')?.addEventListener('click', () => F.instPlanSheet());
+  root.querySelector('#ico')?.addEventListener('click', () => F.instCoSheet());
+  root.querySelectorAll('[data-instco]').forEach((b) => (b.onclick = () => F.instCoSheet(D.get(b.dataset.instco))));
+  root.querySelectorAll('[data-instgo]').forEach((b) => (b.onclick = () => instDetailSheet(D.get(b.dataset.instgo))));
+}
+function instDetailSheet(p) {
+  const s = D.instState(p), pct = s.financed ? Math.min(100, (s.paid - (+p.down || 0)) / s.financed * 100) : 0;
+  const co = D.get(p.coId);
+  const pays = [...s.pays].sort((a, b) => b.date.localeCompare(a.date));
+  openSheet(`<h3>🛒 ${esc(p.item)}</h3><div class="jamsheet">
+  <section class="hero slim"><div class="mini three"><div><span>اتدفع</span><b class="num">${money(s.paid, { dec: 0 })}</b></div><div><span>الباقي</span><b class="num">${money(s.left, { dec: 0 })}</b></div><div><span>فاضل</span><b class="num">${s.leftMonths} شهر</b></div></div></section>
+  <section class="card jam">
+    <div class="jbar"><i style="width:${pct}%"></i></div>
+    <p class="muted small jline">${esc(co?.name || '')} · ${money(s.monthly, { dec: 0 })} × ${s.months} شهر</p>
+    <p class="muted small jline">السعر ${money(p.price, { dec: 0 })}${+p.down ? ` · مقدّم ${money(p.down, { dec: 0 })}` : ''}${+p.fee ? ` · مصاريف ${money(p.fee, { dec: 0 })}` : ''}${p.t000 ? ' · تريبل زيرو' : ''}</p>
+    <p class="muted small jline">${s.left > 0.5 ? `القسط الجاي: ${esc(fmtDay(s.nextDate))}${jamYear(s.nextDate)}` : '✅ خلّصت الأقساط'}</p>
+    ${s.left > 0.5 ? '<button class="btn pri full" id="ipay">💸 ادفع قسط</button>' : ''}
+  </section>
+  <section class="card"><div class="ch"><h2>الأقساط اللي اتدفعت</h2></div>${pays.map((t) => `<button class="item" data-txn="${t.id}"><span class="ic">${mark('💸', 'swap')}</span><span class="grow"><span class="t">قسط</span><span class="s">${accName(t.accountId)}</span></span><span class="amtcol"><span class="num out">${money(t.amount, { dec: 0 })}</span><small class="dt">${esc(fmtDay(t.date))}</small></span></button>`).join('') || '<p class="empty">لسه ما اتسجّلش قسط</p>'}</section></div>
+  <button class="btn full" id="iedit">✏️ تعديل العملية</button>`, (el) => {
+    el.querySelector('#iedit').onclick = () => F.instPlanSheet(p);
+    el.querySelector('#ipay')?.addEventListener('click', () => F.instPay(p));
+    el.querySelectorAll('[data-txn]').forEach((b) => (b.onclick = () => F.txnSheet(D.get(b.dataset.txn))));
+  });
 }
 
 // everything about one jamia: progress, what is left, when you collect, and the instalments paid

@@ -177,6 +177,39 @@ export const obligations = () => all('obligation');
 export const loans = () => all('loan');
 // A jamia (rotating savings club): a monthly instalment, a number of months and the month you collect.
 // Payments and the collection are ordinary movements tagged with jamiaId.
+// Instalment companies (Aman, Valu...) with a credit limit, and the purchases split over months with them.
+export const instCos = () => all('instco').filter((c) => !c.deleted);
+export const instPlans = () => all('instplan').filter((p) => !p.deleted);
+export function instState(p) {
+  const pays = txns().filter((t) => t.instId === p.id && !t.deleted && t.kind === 'expense' && !t.instDown);
+  const price = +p.price || 0, fee = +p.fee || 0, down = +p.down || 0, months = Math.max(1, +p.months || 1);
+  const total = price + fee, financed = Math.max(0, total - down), monthly = financed / months;
+  const paidInst = sum(pays.map((t) => t.amount)), left = Math.max(0, financed - paidInst);
+  const done = monthly ? Math.floor(paidInst / monthly + 1e-6) : months;
+  const start = p.start || today();
+  return { total, financed, monthly, paid: down + paidInst, left, done, leftMonths: monthly ? Math.ceil(left / monthly - 1e-6) : 0, nextDate: left > 0.5 ? addMonths(start, done) : '', pays, months };
+}
+export const instCoState = (co) => {
+  const plans = instPlans().filter((p) => p.coId === co.id), sts = plans.map(instState);
+  const used = sum(sts.map((x) => x.left));
+  return { plans, used, avail: (+co.limit || 0) - used };
+};
+// instalments that fall due inside a cycle and are not paid yet
+export function pendingInstallments(c, who = 'all') {
+  const out = [];
+  for (const p of instPlans()) {
+    const owner = p.personId === 'both' ? 'shared' : (p.personId || 'shared');
+    if (who !== 'all' && owner !== who) continue;
+    const st = instState(p);
+    for (let k = st.done, left = st.left; k < st.months && left > 0.5; k++) {
+      const date = addMonths(p.start || today(), k);
+      if (parseISO(date) > c.end) break;
+      const amount = Math.min(st.monthly, left); left -= amount;
+      out.push({ p, date, amount });
+    }
+  }
+  return out;
+}
 export const jamias = () => all('jamia').filter((j) => !j.deleted);
 export const addMonths = (s, n) => { const d = parseISO(s), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d); };
 export function jamiaState(j) {
@@ -314,11 +347,11 @@ export function spendInfo(who = 'all') {
   const debtAccts = mine.filter((a) => !isLiquid(a) && balance(a) < 0);
   const ids = new Set([...liquidAccts, ...debtAccts].map((a) => a.id));
   const liquid = sum([...liquidAccts, ...debtAccts].map(balance));
-  const spentToday = sum(txns().filter((t) => t.kind === 'expense' && t.date === td && ids.has(t.accountId) && !t.obligationId && !t.jamiaId && !t.noBalance).map((t) => t.amount));
+  const spentToday = sum(txns().filter((t) => t.kind === 'expense' && t.date === td && ids.has(t.accountId) && !t.obligationId && !t.jamiaId && !t.instId && !t.noBalance).map((t) => t.amount));
   // a bill paid from an account that is left out of the total is left out here too
   // a transfer to another account of yours that is counted too keeps the money spendable, so it takes nothing off
   const pending = pendingObligations(c, who).filter((p) => !get(p.o.accountId)?.excluded && !(p.o.toAccountId && ids.has(p.o.toAccountId)));
-  const obl = sum(pending.map((p) => p.amount));
+  const obl = sum(pending.map((p) => p.amount)) + sum(pendingInstallments(c, who).map((x) => x.amount));
   const days = Math.max(1, daysBetween(new Date(), c.next));
   const daily0 = (liquid + spentToday - obl) / days;
   return { who, liquid, obl, days, daily0, spentToday, left: daily0 - spentToday, cycle: c, pending, hasAccounts: liquidAccts.length > 0 };

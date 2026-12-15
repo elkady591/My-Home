@@ -789,3 +789,123 @@ export function jamiaFromAccount() {
     }));
   });
 }
+
+// ================= INSTALMENT COMPANIES (شركات التقسيط) =================
+export function instCoSheet(co = {}) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
+  openSheet(`
+  <form id="ic">
+    <h3>${co.id ? 'تعديل الشركة' : '🏢 شركة تقسيط جديدة'}</h3>
+    <div class="field"><label>الاسم</label><input name="name" value="${esc(co.name || '')}" placeholder="أمان، فاليو، سهولة، حالا..." ${co.id ? '' : 'autofocus'}></div>
+    <div class="field"><label>الرصيد (الحد الائتماني)</label><div class="amount sm"><input name="limit" inputmode="decimal" value="${co.limit ?? ''}"><span>${CUR}</span></div></div>
+    <div class="row gap"><button class="btn pri grow">حفظ</button>${co.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
+  </form>`, (s) => {
+    const f = s.querySelector('#ic');
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const d = formData(f), limit = num(d.limit);
+      if (!d.name || !(limit > 0)) { toast('اكتب الاسم والرصيد'); return; }
+      D.put({ ...co, type: 'instco', name: d.name.trim(), limit });
+      closeSheet(); toast('اتحفظت ✓');
+    };
+    s.querySelector('#del')?.addEventListener('click', async () => {
+      if (!(await confirmSheet('تمسح الشركة دي؟ (العمليات والدفعات هتفضل)', 'امسح'))) return;
+      D.remove(co.id); closeSheet(); toast('اتمسحت');
+    });
+  });
+}
+
+export function instPlanSheet(p = {}) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
+  const cos = D.instCos();
+  if (!cos.length) { toast('ضيف شركة تقسيط الأول 🏢'); setTimeout(() => instCoSheet(), 80); return; }
+  p = { start: D.today(), months: 12, personId: 'both', ...p };
+  const accs = D.accounts().filter((a) => !a.archived && D.canEditAccount(a));
+  openSheet(`
+  <form id="ip">
+    <h3>${p.id ? 'تعديل العملية' : '🛒 عملية تقسيط جديدة'}</h3>
+    <div class="field"><label>الشركة</label><select name="coId">${cos.map((c) => `<option value="${c.id}" ${c.id === p.coId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>المنتج</label><input name="item" value="${esc(p.item || '')}" placeholder="موبايل، تلاجة، سفر..." ${p.id ? '' : 'autofocus'}></div>
+    <div class="field"><label>سعر المنتج</label><div class="amount sm"><input name="price" inputmode="decimal" value="${p.price ?? ''}"><span>${CUR}</span></div></div>
+    <label class="check"><input type="checkbox" name="t000" ${p.t000 ? 'checked' : ''}> تريبل زيرو (من غير مقدّم ولا مصاريف ولا فايدة)</label>
+    <div class="field only-fee"><label>المقدّم</label><div class="amount sm"><input name="down" inputmode="decimal" value="${p.down || ''}"><span>${CUR}</span></div></div>
+    <div class="field only-fee"><label>مصاريف إدارية / فايدة <small class="muted">(إجمالي المبلغ)</small></label><div class="amount sm"><input name="fee" inputmode="decimal" value="${p.fee || ''}"><span>${CUR}</span></div></div>
+    <div class="field"><label>عدد الشهور</label><input name="months" type="number" min="1" max="120" value="${p.months}"></div>
+    <div class="field"><label>تاريخ أول قسط</label><input type="date" name="start" value="${p.start}"></div>
+    <div class="field"><label>التصنيف</label><select id="ipMain"></select></div>
+    <div class="field" id="ipSubF" hidden><label>التصنيف الفرعي</label><select id="ipSub"></select></div>
+    <input type="hidden" name="categoryId" value="${p.categoryId || ''}">
+    ${p.id ? '' : `<div class="field only-fee"><label>المقدّم اتدفع من</label><select name="accountId">${accOptions(accs, localStorage.getItem('bitna_lastAcc'))}</select></div>`}
+    <div class="field"><label>على مين</label>${personChips('personId', p.personId)}</div>
+    <div class="row gap"><button class="btn pri grow">حفظ</button>${p.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
+  </form>`, (s) => {
+    const f = s.querySelector('#ip');
+    const cats = D.categories('expense'), SEP = D.CAT_SEP;
+    const mains = [...new Set(cats.map((c) => D.splitCat(c.name)[0]))];
+    const mainRec = (m) => cats.find((c) => c.name === m);
+    const subsOf = (m) => cats.filter((c) => c.name.startsWith(m + SEP));
+    const cur = cats.find((c) => c.id === p.categoryId), [curMain, curSub] = cur ? D.splitCat(cur.name) : ['', ''];
+    const selMain = f.querySelector('#ipMain'), selSub = f.querySelector('#ipSub'), hid = f.querySelector('[name="categoryId"]');
+    selMain.innerHTML = '<option value="">—</option>' + mains.map((m) => { const r = mainRec(m); return `<option value="${esc(m)}" ${m === curMain ? 'selected' : ''}>${esc((r?.icon || '') + ' ' + (r ? D.catName(r) : m))}</option>`; }).join('');
+    const fillSub = (keep) => {
+      const m = selMain.value, subs = m ? subsOf(m) : [];
+      f.querySelector('#ipSubF').hidden = !subs.length;
+      selSub.innerHTML = `<option value="">— (من غير فرعي)</option>` + subs.map((c) => `<option value="${c.id}" ${keep && c.id === p.categoryId ? 'selected' : ''}>${esc(c.icon || '')} ${esc(D.splitCat(D.catName(c))[1] || D.catName(c))}</option>`).join('');
+      hid.value = selSub.value || mainRec(m)?.id || '';
+    };
+    fillSub(!!curSub);
+    selMain.onchange = () => fillSub(false);
+    selSub.onchange = () => { hid.value = selSub.value || mainRec(selMain.value)?.id || ''; };
+    const tog = () => { const z = f.t000.checked; f.querySelectorAll('.only-fee').forEach((x) => { x.style.display = z ? 'none' : ''; }); };
+    f.t000.addEventListener('change', tog); tog();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const d = formData(f), price = num(d.price), months = Math.round(num(d.months));
+      if (!d.item || !(price > 0) || !(months > 0)) { toast('اكتب المنتج والسعر وعدد الشهور'); return; }
+      const z = !!d.t000, down = z ? 0 : Math.max(0, num(d.down)), fee = z ? 0 : Math.max(0, num(d.fee));
+      if (down > price + fee) { toast('المقدّم أكبر من الإجمالي'); return; }
+      const rec = { ...p, type: 'instplan', coId: d.coId, item: d.item.trim(), price, down, fee, months, start: d.start || D.today(), categoryId: d.categoryId || '', personId: d.personId, t000: z };
+      const saved = await D.put(rec);
+      const id = p.id || saved?.id || rec.id;
+      if (!p.id && down > 0 && d.accountId) {
+        const acc = D.get(d.accountId);
+        localStorage.setItem('bitna_lastAcc', d.accountId);
+        const pid = id || [...D.all('instplan')].pop()?.id;
+        await D.put({ type: 'txn', kind: 'expense', amount: down, accountId: d.accountId, categoryId: rec.categoryId, personId: acc && acc.owner !== 'shared' ? acc.owner : D.S.me, date: rec.start, note: `مقدّم ${rec.item}`, instId: pid, instDown: true, createdAt: Date.now() });
+      }
+      closeSheet(); toast('اتحفظت ✓');
+    };
+    s.querySelector('#del')?.addEventListener('click', async () => {
+      if (!(await confirmSheet('تمسح العملية دي؟ (الدفعات اللي اتسجّلت هتفضل في الحركات)', 'امسح'))) return;
+      D.remove(p.id); closeSheet(); toast('اتمسحت');
+    });
+  });
+}
+
+export function instPay(p) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
+  const st = D.instState(p);
+  const accs = D.accounts().filter((a) => !a.archived && D.canEditAccount(a));
+  if (!accs.length) { toast('ضيف حساب الأول'); return; }
+  const amount = Math.round(Math.min(st.monthly, st.left) * 100) / 100;
+  openSheet(`
+  <form id="ipay">
+    <h3>💸 قسط ${esc(p.item)}</h3>
+    <div class="field"><label>المبلغ</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${amount}"><span>${CUR}</span></div></div>
+    <div class="field"><label>دفعته من حساب</label><select name="accountId">${accOptions(accs, p.accountId || localStorage.getItem('bitna_lastAcc'))}</select></div>
+    <div class="field"><label>التاريخ</label><input type="date" name="date" value="${D.today()}"></div>
+    <div class="row gap"><button class="btn pri grow">تأكيد</button></div>
+  </form>`, (s) => {
+    const f = s.querySelector('#ipay');
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const d = formData(f), a = num(d.amount);
+      if (!(a > 0)) { toast('اكتب المبلغ'); return; }
+      const acc = D.get(d.accountId);
+      localStorage.setItem('bitna_lastAcc', d.accountId);
+      await D.put({ type: 'txn', kind: 'expense', amount: a, accountId: d.accountId, categoryId: p.categoryId || '', personId: acc && acc.owner !== 'shared' ? acc.owner : D.S.me, date: d.date || D.today(), note: `قسط ${p.item}`, instId: p.id, createdAt: Date.now() });
+      D.put({ ...D.get(p.id), accountId: d.accountId });
+      closeSheet(); toast('اتسجّل القسط ✓');
+    };
+  });
+}

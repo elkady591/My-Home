@@ -7,7 +7,7 @@ import * as L from './lock.js';
 import { startTranslation } from './i18n.js';
 import './theme.js';
 import { VERSION } from './version.js';
-import { txnSheet, taskSheet, loanSheet, obligationSheet, jamiaSheet, jamiaMove } from './forms.js';
+import { txnSheet, taskSheet, loanSheet, obligationSheet, jamiaSheet, jamiaMove, instPlanSheet, instCoSheet } from './forms.js';
 import { esc, toast, formData, sheetOpen, closeSheet, chips, ico, chooseSheet } from './ui.js';
 
 const app = document.getElementById('app');
@@ -181,8 +181,8 @@ async function start(h, key, seed) {
 }
 
 async function addHere() {
-  const pick = await chooseSheet('إضافة', 'عايز تضيف إيه؟', [{ label: '📅 التزام جديد', value: 'ob' }, { label: '🤝 جمعية جديدة', value: 'jam' }]);
-  if (pick === 'ob') obligationSheet(); else if (pick === 'jam') jamiaSheet();
+  const pick = await chooseSheet('إضافة', 'عايز تضيف إيه؟', [{ label: '📅 التزام جديد', value: 'ob' }, { label: '🤝 جمعية جديدة', value: 'jam' }, { label: '🛒 عملية تقسيط', value: 'plan' }, { label: '🏢 شركة تقسيط', value: 'co' }]);
+  if (pick === 'ob') obligationSheet(); else if (pick === 'jam') jamiaSheet(); else if (pick === 'plan') instPlanSheet(); else if (pick === 'co') instCoSheet();
 }
 
 function renderShell() {
