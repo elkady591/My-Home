@@ -208,6 +208,7 @@ export function home(root) {
     ${recent.length ? recent.map((t) => txnRow(t, false, true)).join('') : '<p class="empty">لسه مفيش حركات</p>'}
   </section>`;
   bindLists(root);
+  root.querySelector('#addLoan')?.addEventListener('click', () => F.loanSheet());
   root.querySelectorAll('[data-quick]').forEach((b) => (b.onclick = () => F.txnSheet({}, { kind: 'expense', categoryId: b.dataset.quick })));
   root.querySelector('#addTask').onclick = () => F.taskSheet();
   root.querySelectorAll('[data-who]').forEach((b) => (b.onclick = () => { localStorage.setItem('bitna_who', b.dataset.who); home(root); }));
@@ -662,10 +663,10 @@ export function obligationsView(root) {
 // ================= LOANS (سلف) =================
 function loansCard() {
   const open = D.loans().filter((l) => !l.repaid);
-  if (!open.length) return '';
   const by = new Map(); for (const l of open) by.set(l.who, (by.get(l.who) || 0) + (+l.amount || 0));
-  return `<section class="card"><div class="ch"><h2>💸 سلف عند الناس</h2><a href="#loans">الكل</a></div>
-    <div class="hero slim"><div class="mini three"><div><span>الإجمالي</span><b class="num">${money(D.loansOut(), { dec: 0 })}</b></div><div><span>عدد السلف</span><b class="num">${open.length}</b></div><div><span>أشخاص</span><b class="num">${by.size}</b></div></div></div>
+  return `<section class="card"><div class="ch"><h2>💸 سلف عند الناس</h2><span><button class="pill" id="addLoan">+ سلفة</button> <a href="#loans">الكل</a></span></div>
+    ${open.length ? '' : '<p class="empty">مفيش سلف مفتوحة 🎉</p>'}
+    ${open.length ? `<div class="hero slim"><div class="mini three"><div><span>الإجمالي</span><b class="num">${money(D.loansOut(), { dec: 0 })}</b></div><div><span>عدد السلف</span><b class="num">${open.length}</b></div><div><span>أشخاص</span><b class="num">${by.size}</b></div></div></div>` : ''}
     ${[...by.entries()].slice(0, 3).map(([w, a]) => `<div class="item"><span class="ic">${mark('🤝', 'swap')}</span><span class="grow"><span class="t">${esc(w)}</span></span><span class="num out">${money(a, { dec: 0 })}</span></div>`).join('')}
   </section>`;
 }
@@ -675,11 +676,10 @@ export function loansView(root) {
   const open = all.filter((l) => !l.repaid), done = all.filter((l) => l.repaid);
   const row = (l) => `<button class="item" data-loan="${l.id}"><span class="ic">${mark(l.repaid ? '✅' : '💸', l.repaid ? 'target' : 'swap')}</span><span class="grow"><span class="t">${esc(l.who)}</span><span class="s">${accName(l.accountId)}${l.note ? ' · ' + esc(l.note) : ''}</span></span><span class="amtcol"><span class="num ${l.repaid ? 'in' : 'out'}">${money(l.amount, { dec: 0 })}</span><small class="dt">${esc(fmtDay(l.repaid ? l.repaidDate : l.date))}</small></span></button>`;
   root.innerHTML = `
-  ${top('السلف', { back: true, actions: `<button class="ib pri" id="add" aria-label="إضافة">${ico('plus')}</button>` })}
+  ${top('السلف', { back: true })}
   <section class="hero slim"><div class="mini three"><div><span>عند الناس</span><b class="num">${money(D.loansOut(), { dec: 0 })}</b></div><div><span>سلف مفتوحة</span><b class="num">${open.length}</b></div><div><span>اتسدّدت</span><b class="num">${done.length}</b></div></div></section>
   <section class="card"><div class="ch"><h2>لسه ماتردّتش</h2></div>${open.map(row).join('') || '<p class="empty">مفيش سلف مفتوحة 🎉 لما تسلّف حد، سجّلها هنا وهتفضل ظاهرة لحد ما يرجّعها.</p>'}</section>
   ${done.length ? `<section class="card"><div class="ch"><h2>اتردّت ✅</h2></div>${done.map(row).join('')}</section>` : ''}`;
-  root.querySelector('#add').onclick = () => F.loanSheet();
   root.querySelectorAll('[data-loan]').forEach((b) => (b.onclick = () => F.loanSheet(D.get(b.dataset.loan))));
 }
 

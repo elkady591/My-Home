@@ -7,7 +7,7 @@ import * as L from './lock.js';
 import { startTranslation } from './i18n.js';
 import './theme.js';
 import { VERSION } from './version.js';
-import { txnSheet, taskSheet } from './forms.js';
+import { txnSheet, taskSheet, loanSheet } from './forms.js';
 import { esc, toast, formData, sheetOpen, closeSheet, chips, ico } from './ui.js';
 
 const app = document.getElementById('app');
@@ -190,7 +190,7 @@ function renderShell() {
     <a href="#tasks" data-r="tasks"><i>${ico('check')}</i><span>المهام</span></a>
     <a href="#more" data-r="more"><i>${ico('more')}</i><span>المزيد</span></a>
   </nav>`;
-  document.getElementById('fab').onclick = () => (route() === 'tasks' ? taskSheet() : txnSheet());
+  document.getElementById('fab').onclick = () => { const r = route(); return r === 'tasks' ? taskSheet() : r === 'loans' ? loanSheet() : txnSheet(); };
 }
 
 const route = () => location.hash.slice(1) || 'home';
