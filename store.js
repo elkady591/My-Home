@@ -323,7 +323,22 @@ export function obligationTotals(c = cycle()) {
   const states = obligations().filter((o) => !o.paused).flatMap((o) => occurrences(o, c.start, c.end).map((d) => dueState(o, d)));
   const paid = sum(states.map((s) => s.paid));
   const left = sum(states.map((s) => s.left));
-  return { total: paid + left, paid, left };
+  // jamia and instalment-company instalments that fall due inside the cycle
+  const extra = cycleInstalments(c);
+  const xp = sum(extra.filter((x) => x.paid).map((x) => x.amount)), xl = sum(extra.filter((x) => !x.paid).map((x) => x.amount));
+  return { total: paid + left + xp + xl, paid: paid + xp, left: left + xl };
+}
+export function cycleInstalments(c = cycle()) {
+  const out = [], inCycle = (d) => { const x = parseISO(d); return x >= c.start && x <= c.end; };
+  for (const j of jamias()) {
+    const st = jamiaState(j), monthly = +j.monthly || 0;
+    for (let k = 0; k < (+j.months || 0); k++) { const date = addMonths(j.start || today(), k); if (inCycle(date)) out.push({ kind: 'jamia', date, amount: monthly, paid: k < st.done }); }
+  }
+  for (const p of instPlans()) {
+    const st = instState(p);
+    for (let k = 0; k < st.months; k++) { const date = addMonths(p.start || today(), k); if (inCycle(date)) out.push({ kind: 'inst', date, amount: st.monthly, paid: k < st.done }); }
+  }
+  return out;
 }
 
 export function pendingObligations(c = cycle(), who = 'all') {
