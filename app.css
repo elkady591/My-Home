@@ -612,3 +612,5 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .jamsheet .card { box-shadow: none; border: 1px solid var(--line, #e4ebe9); }
 
 .item.sch { padding: 8px 4px; } .item.sch.ok .t { color: var(--pri); } .item.sch.nx { background: rgba(232,163,61,.12); border-radius: 12px; } .item.sch .ic { background: none; }
+
+.mini > div[data-flt] { cursor: pointer; } .mini > div.on { background: rgba(255,255,255,.3); box-shadow: inset 0 0 0 2px rgba(255,255,255,.75); }

@@ -346,11 +346,11 @@ export function cycleInstalments(c = cycle()) {
   const out = [], inCycle = (d) => { const x = parseISO(d); return x >= c.start && x <= c.end; };
   for (const j of jamias()) {
     const st = jamiaState(j), monthly = +j.monthly || 0;
-    for (let k = 0; k < (+j.months || 0); k++) { const date = addMonths(j.start || today(), k); if (inCycle(date)) out.push({ kind: 'jamia', date, amount: monthly, paid: k < st.done }); }
+    for (let k = 0; k < (+j.months || 0); k++) { const date = addMonths(j.start || today(), k); if (inCycle(date)) out.push({ kind: 'jamia', id: j.id, date, amount: monthly, paid: k < st.done }); }
   }
   for (const p of instPlans()) {
     const st = instState(p);
-    for (let k = 0; k < st.months; k++) { const date = addMonths(p.start || today(), k); if (inCycle(date)) out.push({ kind: 'inst', date, amount: st.monthly, paid: k < st.done }); }
+    for (let k = 0; k < st.months; k++) { const date = addMonths(p.start || today(), k); if (inCycle(date)) out.push({ kind: 'inst', id: p.id, date, amount: st.monthly, paid: k < st.done }); }
   }
   return out;
 }
