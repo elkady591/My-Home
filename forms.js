@@ -619,6 +619,18 @@ export function categorySheet(c = {}, onDone) {
 }
 export { money };
 
+// show an amount field with thousands separators while typing (60,000); num() already ignores the commas
+function commaField(inp) {
+  const fmt = () => {
+    let s = String(inp.value).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.').replace(/[^0-9.]/g, '');
+    const [i, ...r] = s.split('.');
+    const dec = r.length ? '.' + r.join('').slice(0, 2) : '';
+    inp.value = (i ? Number(i).toLocaleString('en-US') : '') + dec;
+  };
+  inp.addEventListener('input', fmt);
+  fmt();
+}
+
 // ---------- loans (سلف) ----------
 // dir 'out' = I lent someone; dir 'in' = I borrowed from someone.
 export function loanSheet(l = {}) {
@@ -639,6 +651,7 @@ export function loanSheet(l = {}) {
     <div class="row gap"><button class="btn pri grow">حفظ</button>${l.id && !paid ? `<button type="button" class="btn" id="back">${b ? '✅ رجّعتها' : '✅ رجّعها'}</button>` : ''}${l.id && paid ? '<button type="button" class="btn" id="undo">↩️ الغي السداد</button>' : ''}${l.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
   </form>`, (s) => {
     const f = s.querySelector('#ln');
+    commaField(f.amount);
     // the wording follows the chosen type, also when it is switched inside the sheet
     f.addEventListener('change', (e) => {
       if (e.target.name !== 'dir') return;
@@ -671,7 +684,7 @@ function repaySheet(l) {
   <form id="rp">
     <h3>${b ? '✅ رجّعت لـ' : '✅ رجّعها'} ${esc(l.who)}</h3>
     <p class="muted2">${money(l.amount, { dec: 0 })} ${CUR}</p>
-    <div class="field"><label>${b ? 'الفلوس طلعت من حساب' : 'الفلوس رجعت على حساب'}</label><select name="accountId"><option value="">🕰️ من غير حساب</option>${accOptions(accs, l.accountId || accs[0]?.id)}</select></div>
+    <div class="field"><label>${b ? 'الفلوس طلعت من حساب' : 'الفلوس رجعت على حساب'}</label><select name="accountId">${accOptions(accs, l.accountId || accs[0]?.id)}</select></div>
     <div class="field"><label>${b ? 'تاريخ السداد' : 'تاريخ الرد'}</label><input type="date" name="date" value="${D.today()}"></div>
     <div class="row gap"><button class="btn pri grow">${b ? 'تأكيد السداد' : 'تأكيد الرد'}</button></div>
   </form>`, (s) => {
