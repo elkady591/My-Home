@@ -1,6 +1,7 @@
 // Bump on every release (patch for fixes, minor for new features) and add a line to the log below.
-export const VERSION = '2.13.4';
+export const VERSION = '2.13.5';
 export const CHANGELOG = [
+  ['2.13.5', 'الرئيسية: كل سلفة/استلاف لوحدها وتاريخها تحت المبلغ'],
   ['2.13.4', 'الرئيسية: الاستلاف في كارت أخضر لوحده (استلفت من الناس)'],
   ['2.13.3', 'فواصل الآلاف (60,000) في كل حقول المبالغ ولوحة مبلغ المعاملة'],
   ['2.13.2', 'السلف: المبلغ بفواصل (60,000) وسداد السلفة من حساباتك بس'],
