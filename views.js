@@ -727,16 +727,15 @@ function instSection() {
       const sub = s.left > 0.5 ? `${money(s.monthly, { dec: 0 })} × ${s.months} · فاضل ${s.leftMonths} شهر${p.t000 ? ' · 000' : ''}` : '✅ خلّص';
       return `<button class="item" data-instgo="${p.id}"><span class="ic">${mark('🛒', 'box')}</span><span class="grow"><span class="t">${esc(p.item)}</span><span class="s">${sub}</span></span><span class="amtcol"><span class="num ${s.left > 0.5 ? 'out' : 'in'}">${money(s.left, { dec: 0 })}</span><small class="dt">${s.nextDate ? 'قسط ' + esc(fmtDay(s.nextDate)) : ''}</small></span></button>`;
     }).join('');
-    return `<section class="card jam"><div class="ch"><h2>🏢 ${esc(co.name)}</h2><button class="btn sm" data-instco="${co.id}">✏️</button></div>
+    return `<section class="card jam"><div class="ch"><h2>🏢 ${esc(co.name)}</h2><span class="row gap"><button class="btn sm" data-instadd="${co.id}">➕ شراء</button><button class="btn sm" data-instco="${co.id}">✏️ تعديل</button></span></div>
       <div class="jbar"><i style="width:${pct}%"></i></div>
       <p class="muted small jline">المتاح ${money(cs.avail, { dec: 0 })} من ${money(co.limit, { dec: 0 })} · مستخدم ${money(cs.used, { dec: 0 })}</p>
       ${rows || '<p class="empty">مفيش عمليات على الشركة دي</p>'}</section>`;
   };
-  return `${cos.map(card).join('')}<section class="card"><div class="ch"><h2>🛒 التقسيط</h2></div><div class="row gap"><button class="btn grow" id="iplan">🛒 عملية تقسيط</button><button class="btn grow" id="ico">🏢 شركة جديدة</button></div></section>`;
+  return cos.length ? cos.map(card).join('') : '<section class="card"><div class="ch"><h2>🛒 التقسيط</h2></div><p class="empty">لسه مفيش شركات تقسيط. دوس ➕ اللي تحت وضيف شركة.</p></section>';
 }
 function bindInstSection(root) {
-  root.querySelector('#iplan')?.addEventListener('click', () => F.instPlanSheet());
-  root.querySelector('#ico')?.addEventListener('click', () => F.instCoSheet());
+  root.querySelectorAll('[data-instadd]').forEach((b) => (b.onclick = () => F.instPlanSheet({ coId: b.dataset.instadd })));
   root.querySelectorAll('[data-instco]').forEach((b) => (b.onclick = () => F.instCoSheet(D.get(b.dataset.instco))));
   root.querySelectorAll('[data-instgo]').forEach((b) => (b.onclick = () => instDetailSheet(D.get(b.dataset.instgo))));
 }
