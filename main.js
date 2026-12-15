@@ -190,6 +190,7 @@ function renderShell() {
   <nav class="nav">
     <a href="#home" data-r="home"><i>${ico('home')}</i><span>الرئيسية</span></a>
     <a href="#accounts" data-r="accounts"><i>${ico('wallet')}</i><span>فلوسنا</span></a>
+    <a href="#obligations" data-r="obligations"><i>${ico('calendar')}</i><span>الالتزامات</span></a>
     <button class="fab" id="fab" aria-label="إضافة">${ico('plus')}</button>
     <a href="#txns" data-r="txns"><i>${ico('list')}</i><span>الحركات</span></a>
     <a href="#tasks" data-r="tasks"><i>${ico('check')}</i><span>المهام</span></a>
@@ -218,7 +219,7 @@ function render(scrollTop) {
   if (!scrollTop && view.dataset.r === r && ['wish', 'import', 'settings', 'fixnames'].includes(r)) return;
   (views[r] || V.home)(view);
   view.dataset.r = r;
-  const tab = ['report', 'calendar', 'obligations', 'loans', 'jamia', 'budgets', 'wish', 'import', 'backup', 'fixnames', 'iconpacks', 'settings'].includes(r) ? 'more' : r;
+  const tab = (r === 'jamia' ? false : ['report', 'calendar', 'loans', 'budgets', 'wish', 'import', 'backup', 'fixnames', 'iconpacks', 'settings'].includes(r)) ? 'more' : (r === 'jamia' ? 'obligations' : r);
   document.querySelectorAll('.nav [data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === tab));
   window.scrollTo(0, scrollTop ? 0 : y);
   if (focusName) {

@@ -581,10 +581,10 @@ header.top h1 { font-size: 18px; }
 svg.i.pk { fill: currentColor; stroke: none; }
 
 .nav { grid-template-columns: repeat(6, 1fr); }
-.nav a { font-size: 10px; }
+.nav a { font-size: 9.5px; }
 
 /* ---- bottom tabs, tidy: 5 equal tabs, "+" floats above the bar ---- */
-.nav { grid-template-columns: repeat(5, 1fr); align-items: stretch; justify-items: stretch; gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--card); backdrop-filter: none; border-top: 0; box-shadow: 0 -6px 22px rgba(16,32,29,.10); }
+.nav { grid-template-columns: repeat(6, 1fr); align-items: stretch; justify-items: stretch; gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--card); backdrop-filter: none; border-top: 0; box-shadow: 0 -6px 22px rgba(16,32,29,.10); }
 .nav a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 2px 0; color: var(--muted); font-size: 10.5px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .nav a i { width: 54px; height: 30px; border-radius: 15px; display: grid; place-items: center; transition: background .15s; }
 .nav a svg.i { width: 22px; height: 22px; }
