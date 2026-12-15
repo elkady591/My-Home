@@ -173,6 +173,9 @@ export function withSubs(map) {
   return out;
 }
 export const obligations = () => all('obligation');
+// A loan (سلفة): money lent out of an account. Not an expense; it stays visible until paid back into an account.
+export const loans = () => all('loan');
+export const loansOut = () => sum(loans().filter((l) => !l.repaid).map((l) => l.amount));
 export const isLiquid = (a) => !a.excluded && (a.inSpend ?? ['cash', 'bank', 'wallet'].includes(a.kind));
 
 export const sum = (arr) => arr.reduce((s, x) => s + (+x || 0), 0);
@@ -190,6 +193,11 @@ function computed() {
       bal.set(t.accountId, (bal.get(t.accountId) || 0) - amt);
       bal.set(t.toAccountId, (bal.get(t.toAccountId) || 0) + amt);
     }
+  }
+  for (const l of loans()) {
+    const amt = +l.amount || 0;
+    bal.set(l.accountId, (bal.get(l.accountId) || 0) - amt);
+    if (l.repaid) { const to = l.repaidAccountId || l.accountId; bal.set(to, (bal.get(to) || 0) + amt); }
   }
   const places = new Set(), lists = new Set();
   for (const t of txns()) if (t.place) places.add(t.place);

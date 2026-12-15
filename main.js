@@ -206,14 +206,14 @@ function render(scrollTop) {
   const views = {
     home: V.home, accounts: V.accounts, txns: V.txnsView, tasks: V.tasksView, more: V.more, report: V.report,
     calendar: V.calendarView,
-    obligations: V.obligationsView, budgets: V.budgets, wish: V.wish, import: A.importView, backup: A.backupView, fixnames: A.fixNamesView, iconpacks: V.iconPacksView,
+    obligations: V.obligationsView, loans: V.loansView, budgets: V.budgets, wish: V.wish, import: A.importView, backup: A.backupView, fixnames: A.fixNamesView, iconpacks: V.iconPacksView,
     settings: (root) => A.settingsView(root, { onLock: lock, onSignOut: signOut }),
   };
   // don't wipe what is being typed on these pages when data syncs in the background
   if (!scrollTop && view.dataset.r === r && ['wish', 'import', 'settings', 'fixnames'].includes(r)) return;
   (views[r] || V.home)(view);
   view.dataset.r = r;
-  const tab = ['report', 'calendar', 'obligations', 'budgets', 'wish', 'import', 'backup', 'fixnames', 'iconpacks', 'settings'].includes(r) ? 'more' : r;
+  const tab = ['report', 'calendar', 'obligations', 'loans', 'budgets', 'wish', 'import', 'backup', 'fixnames', 'iconpacks', 'settings'].includes(r) ? 'more' : r;
   document.querySelectorAll('.nav [data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === tab));
   window.scrollTo(0, scrollTop ? 0 : y);
   if (focusName) {
