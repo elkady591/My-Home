@@ -202,14 +202,15 @@ export function txnSheet(t = {}, preset = {}) {
   if (!accs.find((a) => a.id === t.accountId)) t.accountId = (accs.find((a) => a.owner === D.S.me) || accs[0]).id;
   if (!t.toAccountId) t.toAccountId = (accs.find((a) => a.id !== t.accountId) || {}).id;
   const KL = { expense: 'مصروف', income: 'دخل', transfer: 'تحويل' };
-  const row = (icon, label, control, cls = '') => `<div class="frow ${cls}"><span class="fic">${ico(icon)}</span><span class="fl">${label}</span><div class="fv">${control}</div></div>`;
+  const FE = { tag: '🛒', wallet: '💵', swap: '🔁', user: '👤', shop: '🏪', repeat: '⏰', note: '📝' };
+  const row = (icon, label, control, cls = '') => `<div class="frow ${cls}"><span class="fic${FE[icon] ? ' emo' : ''}">${FE[icon] || ico(icon)}</span><span class="fl">${label}</span><div class="fv">${control}</div></div>`;
 
   openSheet(`
   <form id="tx" data-kind="${t.kind}" autocomplete="off">
     <div class="tabs">${Object.keys(KL).map((k) => `<label><input type="radio" name="kind" value="${k}" ${t.kind === k ? 'checked' : ''}><span>${KL[k]}</span></label>`).join('')}</div>
     <button type="button" class="amountbox" id="amountbox"><b id="shown">0</b><span>${CUR}</span></button>
     <input type="hidden" name="amount" value="${t.amount ?? ''}">
-    <div class="keypad" hidden>${KEYS.map((k) => `<button type="button" data-k="${k}" class="${k === 'AC' ? 'ac' : k === 'DEL' ? 'del' : k === 'OK' ? 'ok' : k === '0' ? 'zero' : /[÷×+\-]/.test(k) ? 'op' : ''}">${k}</button>`).join('')}</div>
+    <div class="keypad" hidden><div class="kphandle">⠿ اسحب الأرقام</div>${KEYS.map((k) => `<button type="button" data-k="${k}" class="${k === 'AC' ? 'ac' : k === 'DEL' ? 'del' : k === 'OK' ? 'ok' : k === '0' ? 'zero' : /[÷×+\-]/.test(k) ? 'op' : ''}">${k}</button>`).join('')}</div>
     <div class="daterow"><button type="button" data-step="-1" aria-label="اليوم اللي قبله">${ico('prev')}</button><input type="date" name="date" value="${t.date}"><input type="time" name="time" value="${t.time || ''}"><button type="button" data-step="1" aria-label="اليوم اللي بعده">${ico('next')}</button></div>
     ${row('tag', 'التصنيف', `<button type="button" class="pick" id="pickcat">اختار</button>`, 'only-cat')}
     <div class="catpick only-cat" hidden>
@@ -243,6 +244,22 @@ export function txnSheet(t = {}, preset = {}) {
     showAmount();
     if (!t.id && !t.amount) pad.hidden = false;
     s.querySelector('#amountbox').onclick = () => { pad.hidden = !pad.hidden; };
+    {
+      // floating keypad: small, draggable, remembers where you left it
+      const clampPos = (x, y) => [Math.max(4, Math.min(innerWidth - pad.offsetWidth - 4, x)), Math.max(4, Math.min(innerHeight - pad.offsetHeight - 4, y))];
+      const place = (x, y) => { [x, y] = clampPos(x, y); pad.style.left = x + 'px'; pad.style.top = y + 'px'; };
+      const placeSaved = () => {
+        if (pad.hidden) return;
+        let p = null; try { p = JSON.parse(localStorage.getItem('bitna_padpos')); } catch {}
+        place(p ? p.x : (innerWidth - pad.offsetWidth) / 2, p ? p.y : Math.min(300, innerHeight - pad.offsetHeight - 90));
+      };
+      new MutationObserver(placeSaved).observe(pad, { attributes: true, attributeFilter: ['hidden'] });
+      placeSaved();
+      const hd = pad.querySelector('.kphandle'); let drag = null;
+      hd.onpointerdown = (e) => { const r = pad.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; hd.setPointerCapture(e.pointerId); e.preventDefault(); };
+      hd.onpointermove = (e) => { if (drag) place(e.clientX - drag.dx, e.clientY - drag.dy); };
+      hd.onpointerup = hd.onpointercancel = () => { if (!drag) return; drag = null; try { localStorage.setItem('bitna_padpos', JSON.stringify({ x: parseFloat(pad.style.left), y: parseFloat(pad.style.top) })); } catch {} };
+    }
     pad.onclick = (e) => {
       const k = e.target.dataset?.k;
       if (!k) return;

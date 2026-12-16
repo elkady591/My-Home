@@ -639,3 +639,13 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .mvb { display: flex; gap: 6px; } .mvb button { width: 38px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 14px; cursor: pointer; color: var(--pri); }
 .mvb button:active { background: var(--pri); color: #fff; }
 .sortrow.sub { margin: 0; padding-right: 26px; opacity: .92; }
+
+/* big colourful icon per field in the transaction sheet */
+.frow { grid-template-columns: 56px 84px minmax(0, 1fr); min-height: 66px; }
+.fic.emo { width: 50px; height: 50px; background: none; font-size: 34px; line-height: 1; border-radius: 14px; }
+
+/* floating draggable keypad */
+.keypad:not([hidden]) { position: fixed; width: 236px; z-index: 60; margin: 0; padding: 8px; background: #ffffffF2; border-radius: 18px; box-shadow: 0 10px 30px #0005; backdrop-filter: blur(6px); touch-action: none; }
+.keypad:not([hidden]) button { height: 38px; font-size: 18px; }
+.kphandle { grid-column: 1 / -1; text-align: center; font-size: 12px; color: #888; cursor: grab; padding: 2px 0 4px; user-select: none; touch-action: none; }
+[data-mode=dark] .keypad:not([hidden]) { background: #1e1e2af2; }
