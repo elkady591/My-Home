@@ -731,18 +731,23 @@ function bindJamiasSection(root) {
 }
 
 // ================= INSTALMENT COMPANIES =================
+const CO_COLORS = [['#f7c948', '#f2a93b', '#3a2c00'], ['#14a38b', '#0b6f63', '#fff'], ['#3b82f6', '#1d4ed8', '#fff'], ['#8b5cf6', '#6d28d9', '#fff'], ['#f97316', '#c2410c', '#fff'], ['#ec4899', '#be185d', '#fff']];
+const coColor = (co) => CO_COLORS[Number.isInteger(+co.color) && co.color !== '' && co.color != null ? +co.color % CO_COLORS.length : [...(co.id || co.name || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % CO_COLORS.length];
+// a card per company: name, what is still available, the bar (full = nothing used) and the total limit
+function coCardHTML(co, cs) {
+  const [c1, c2, fg] = coColor(co), pct = co.limit ? Math.min(100, Math.max(0, (cs.avail / co.limit) * 100)) : 0;
+  return `<div class="cocard" data-instview="${co.id}" style="background:linear-gradient(135deg,${c1},${c2});color:${fg}"><span class="copill">${esc(co.name)}</span><small class="colbl">المتاح</small><div class="coamt"><b class="num">${money(Math.max(0, cs.avail), { dec: 0 })}</b></div><div class="cobar"><i style="width:${pct}%"></i></div><div class="corow"><span>الليمت الكلي</span><span class="num">${money(co.limit, { dec: 0 })}</span></div><div class="corow"><span>المستخدم</span><span class="num">${money(cs.used, { dec: 0 })}</span></div></div>`;
+}
 function instSection(only) {
   const cos = D.instCos().filter((co) => !only || D.instPlans().some((p) => p.coId === co.id && only.has(p.id))).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
   const card = (co) => {
-    const cs = D.instCoState(co), pct = co.limit ? Math.min(100, Math.max(0, (cs.used / co.limit) * 100)) : 0;
+    const cs = D.instCoState(co), pct = co.limit ? Math.min(100, Math.max(0, (cs.avail / co.limit) * 100)) : 0, usedPct = co.limit ? Math.min(100, Math.max(0, (cs.used / co.limit) * 100)) : 0;
     const rows = cs.plans.filter((p) => !only || only.has(p.id)).map((p) => {
       const s = D.instState(p);
       const sub = s.left > 0.5 ? `${money(s.monthly, { dec: 0 })} × ${s.months} · فاضل ${s.leftMonths} شهر${p.t000 ? ' · 000' : ''}` : '✅ خلّص';
       return `<button class="item" data-instgo="${p.id}"><span class="ic">${mark('🛒', 'box')}</span><span class="grow"><span class="t">${esc(p.item)}</span><span class="s">${sub}</span></span><span class="amtcol"><span class="num ${s.left > 0.5 ? 'out' : 'in'}">${money(s.left, { dec: 0 })}</span><small class="dt">${s.nextDate ? 'قسط ' + esc(fmtDay(s.nextDate)) : ''}</small></span></button>`;
     }).join('');
-    return `<section class="card jam"><div class="ch"><h2 class="tap" data-instview="${co.id}">🏢 ${esc(co.name)} ›</h2><span class="row gap"><button class="btn sm pri" data-instadd="${co.id}">+ شراء</button><button class="btn sm" data-instco="${co.id}">✏️ تعديل</button></span></div>
-      <div class="jbar"><i style="width:${pct}%"></i></div>
-      <p class="muted small jline">المتاح ${money(cs.avail, { dec: 0 })} من ${money(co.limit, { dec: 0 })} · مستخدم ${money(cs.used, { dec: 0 })}</p>
+    return `<section class="card jam">${coCardHTML(co, cs)}<div class="row gap coact"><button class="btn sm pri grow" data-instadd="${co.id}">+ شراء</button><button class="btn sm grow" data-instco="${co.id}">✏️ تعديل</button></div>
       ${rows || '<p class="empty">مفيش عمليات على الشركة دي</p>'}</section>`;
   };
   if (only && !cos.length) return '';
@@ -755,7 +760,7 @@ function bindInstSection(root) {
   root.querySelectorAll('[data-instgo]').forEach((b) => (b.onclick = () => instDetailSheet(D.get(b.dataset.instgo))));
 }
 function instCoDetailSheet(co) {
-  const cs = D.instCoState(co), pct = co.limit ? Math.min(100, Math.max(0, (cs.used / co.limit) * 100)) : 0;
+  const cs = D.instCoState(co), pct = co.limit ? Math.min(100, Math.max(0, (cs.avail / co.limit) * 100)) : 0, usedPct = co.limit ? Math.min(100, Math.max(0, (cs.used / co.limit) * 100)) : 0;
   const sts = cs.plans.map((p) => ({ p, s: D.instState(p) })).sort((a, b) => (b.s.left > 0.5) - (a.s.left > 0.5) || (a.s.nextDate || 'z').localeCompare(b.s.nextDate || 'z'));
   const active = sts.filter((x) => x.s.left > 0.5);
   const monthly = D.sum(active.map((x) => Math.min(x.s.monthly, x.s.left)));
@@ -765,10 +770,9 @@ function instCoDetailSheet(co) {
     return `<button class="item col" data-instgo="${p.id}"><span class="row"><span class="ic">${mark('🛒', 'box')}</span><span class="grow"><span class="t">${esc(p.item)}</span><span class="s">${s.left > 0.5 ? `${money(s.monthly, { dec: 0 })} × ${s.months} · فاضل ${monthsAr(s.leftMonths)}` : '✅ خلّص'}</span></span><span class="amtcol"><span class="num ${s.left > 0.5 ? 'out' : 'in'}">${money(s.left, { dec: 0 })}</span><small class="dt">${s.nextDate ? 'قسط ' + esc(fmtDayY(s.nextDate)) : ''}</small></span></span><em class="track"><i class="bud" style="width:${pp}%"></i></em></button>`;
   }).join('');
   openSheet(`<h3>🏢 ${esc(co.name)}</h3><div class="jamsheet">
-  <section class="hero slim"><div class="mini three"><div><span>الليمت</span><b class="num">${money(co.limit, { dec: 0 })}</b></div><div><span>المستخدم</span><b class="num">${money(cs.used, { dec: 0 })}</b></div><div><span>المتاح</span><b class="num">${money(cs.avail, { dec: 0 })}</b></div></div></section>
+  ${coCardHTML(co, cs)}
   <section class="card jam">
-    <div class="jbar"><i style="width:${pct}%"></i></div>
-    <p class="muted small jline">استخدمت ${Math.round(pct)}% من الليمت · فاضل ${money(Math.max(0, cs.avail), { dec: 0 })}</p>
+    <p class="muted small jline">استخدمت ${Math.round(usedPct)}% من الليمت · فاضل ${money(Math.max(0, cs.avail), { dec: 0 })}</p>
     <p class="muted small jline">${active.length ? `${active.length} عملية شغالة · أقساطها الشهرية ${money(monthly, { dec: 0 })}` : 'مفيش أقساط شغالة'}${nextD ? ` · أقرب قسط ${esc(fmtDayY(nextD))}` : ''}</p>
     <button class="btn pri full" id="cadd">+ شراء جديد</button>
   </section>

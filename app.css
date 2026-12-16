@@ -624,3 +624,12 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .mains small { font-weight: 500; }
 
 .ch h2.tap { cursor: pointer; } .item.col em.track { font-style: normal; margin: 6px 0 0; }
+
+.cocard { border-radius: 18px; padding: 14px 16px 12px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.14); margin-bottom: 10px; position: relative; overflow: hidden; }
+.cocard .copill { display: inline-block; background: rgba(255,255,255,.92); color: #0b3a66; font-weight: 800; font-size: 13px; padding: 3px 14px; border-radius: 99px; }
+.cocard .colbl { display: block; margin-top: 12px; opacity: .85; font-weight: 700; }
+.cocard .coamt b { font-size: 26px; font-weight: 800; } .cocard .coamt::after { content: ' ج.م'; font-size: 12px; font-weight: 700; opacity: .8; }
+.cocard .cobar { height: 7px; border-radius: 99px; background: rgba(0,0,0,.22); margin: 8px 0 6px; overflow: hidden; } .cocard .cobar i { display: block; height: 100%; background: currentColor; border-radius: 99px; }
+.cocard .corow { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; opacity: .9; margin-top: 2px; }
+.coact { margin: 0 0 6px; }
+.cosw .sw { position: relative; } .cosw .sw input { position: absolute; opacity: 0; } .cosw .sw span { display: block; width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; } .cosw .sw input:checked + span { border-color: var(--ink, #12342d); box-shadow: 0 0 0 2px #fff inset; } .cosw .sw.auto span { width: auto; border-radius: 99px; padding: 6px 12px; background: var(--bg); font-size: 12px; font-weight: 700; height: auto; }

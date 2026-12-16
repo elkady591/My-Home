@@ -882,6 +882,7 @@ export function instCoSheet(co = {}) {
     <h3>${co.id ? 'تعديل الشركة' : '🏢 شركة تقسيط جديدة'}</h3>
     <div class="field"><label>الاسم</label><input name="name" value="${esc(co.name || '')}" placeholder="أمان، فاليو، سهولة، حالا..." ${co.id ? '' : 'autofocus'}></div>
     <div class="field"><label>الرصيد (الحد الائتماني)</label><div class="amount sm"><input name="limit" inputmode="decimal" value="${co.limit ?? ''}"><span>${CUR}</span></div></div>
+    <div class="field"><label>لون الكارت</label><div class="row gap cosw">${['#f7c948', '#14a38b', '#3b82f6', '#8b5cf6', '#f97316', '#ec4899'].map((c, i) => `<label class="sw"><input type="radio" name="color" value="${i}" ${String(co.color ?? '') === String(i) ? 'checked' : ''}><span style="background:${c}"></span></label>`).join('')}<label class="sw auto"><input type="radio" name="color" value="" ${co.color === undefined || co.color === '' ? 'checked' : ''}><span>تلقائي</span></label></div></div>
     <div class="row gap"><button class="btn pri grow">حفظ</button>${co.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
   </form>`, (s) => {
     const f = s.querySelector('#ic');
@@ -889,7 +890,7 @@ export function instCoSheet(co = {}) {
       e.preventDefault();
       const d = formData(f), limit = num(d.limit);
       if (!d.name || !(limit > 0)) { toast('اكتب الاسم والرصيد'); return; }
-      D.put({ ...co, type: 'instco', name: d.name.trim(), limit });
+      D.put({ ...co, type: 'instco', name: d.name.trim(), limit, color: d.color === undefined ? '' : d.color });
       closeSheet(); toast('اتحفظت ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
