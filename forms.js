@@ -553,6 +553,7 @@ export function obligationSheet(o = {}) {
     <div class="field"><label>التصنيف <small class="muted">(عشان يظهر في التقرير)</small></label><select id="obMain"></select></div>
     <div class="field" id="obSubF" hidden><label>التصنيف الفرعي</label><select id="obSub"></select></div>
     <input type="hidden" name="categoryId" value="${o.categoryId || ''}">
+    <div class="field"><label>📝 ملاحظة</label><input name="note" value="${esc(o.note || '')}" placeholder="—"></div>
     <div class="field"><label>على مين</label>${personChips('personId', o.personId)}</div>
     <label class="check"><input type="checkbox" name="paused" ${o.paused ? 'checked' : ''}> متوقف مؤقتاً</label>
     <div class="row gap"><button class="btn pri grow">حفظ</button>${o.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
@@ -587,7 +588,7 @@ export function obligationSheet(o = {}) {
       const amount = bills.length ? 0 : num(d.amount);
       if (!d.name || (!bills.length && !(amount > 0))) { toast('اكتب الاسم والمبلغ'); return; }
       if (d.otype === 'transfer' && d.toAccountId === d.accountId) { toast('اختار حساب غير اللي بيتحوّل منه'); return; }
-      D.put({ type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, toAccountId: d.otype === 'transfer' && d.toAccountId && d.toAccountId !== d.accountId ? d.toAccountId : '', categoryId: d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {}, part: o.part || {}, bills, billAmts: o.billAmts || {} });
+      D.put({ type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, toAccountId: d.otype === 'transfer' && d.toAccountId && d.toAccountId !== d.accountId ? d.toAccountId : '', categoryId: d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {}, part: o.part || {}, bills, billAmts: o.billAmts || {}, note: (d.note || '').trim() });
       closeSheet(); toast('اتحفظ ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
@@ -954,6 +955,7 @@ export function instPlanSheet(p = {}) {
     <div class="field" id="ipSubF" hidden><label>التصنيف الفرعي</label><select id="ipSub"></select></div>
     <input type="hidden" name="categoryId" value="${p.categoryId || ''}">
     ${p.id ? '' : `<div class="field only-fee"><label>المقدّم اتدفع من</label><select name="accountId">${accOptions(accs, oblAcc(accs) || localStorage.getItem('bitna_lastAcc'))}</select></div>`}
+    <div class="field"><label>📝 ملاحظة</label><input name="note" value="${esc(p.note || '')}" placeholder="—"></div>
     <div class="field"><label>على مين</label>${personChips('personId', p.personId)}</div>
     <div class="row gap"><button class="btn pri grow">حفظ</button>${p.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
   </form>`, (s) => {
@@ -982,7 +984,7 @@ export function instPlanSheet(p = {}) {
       if (!d.item || !(price > 0) || !(months > 0)) { toast('اكتب المنتج والسعر وعدد الشهور'); return; }
       const z = !!d.t000, down = z ? 0 : Math.max(0, num(d.down)), fee = z ? 0 : Math.max(0, num(d.fee));
       if (down > price + fee) { toast('المقدّم أكبر من الإجمالي'); return; }
-      const rec = { ...p, type: 'instplan', coId: d.coId, item: d.item.trim(), price, down, fee, months, start: d.start || D.today(), categoryId: d.categoryId || '', personId: d.personId, t000: z };
+      const rec = { ...p, type: 'instplan', coId: d.coId, item: d.item.trim(), price, down, fee, months, start: d.start || D.today(), categoryId: d.categoryId || '', personId: d.personId, t000: z, note: (d.note || '').trim() };
       const saved = await D.put(rec);
       const id = p.id || saved?.id || rec.id;
       if (!p.id && down > 0 && d.accountId) {

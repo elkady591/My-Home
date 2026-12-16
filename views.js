@@ -656,7 +656,7 @@ export function obligationsView(root) {
   const oblCard = `<section class="card">
   ${list.filter(matchOb).map((o) => {
     const occ = D.occurrences(o, c.start, c.end);
-    return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)}${o.toAccountId ? ' ← ' + accName(o.toAccountId) : ''} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.bills?.length ? D.sum(occ.map((d) => D.billsOf(o, d).amount)) : o.amount, { dec: 0 })}</span></button>
+    return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)}${o.toAccountId ? ' ← ' + accName(o.toAccountId) : ''} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}${o.note ? ' · 📝 ' + esc(o.note) : ''}</span></span><span class="num">${money(o.bills?.length ? D.sum(occ.map((d) => D.billsOf(o, d).amount)) : o.amount, { dec: 0 })}</span></button>
       ${o.bills?.length && !o.paused ? occ.map((d) => `<div class="occ">${D.billsOf(o, d).list.map((b) => `<button class="pill ${b.amount === null ? 'bad' : ''}" data-bill="${o.id}|${d}|${esc(b.name)}">${b.name === '_' ? (b.amount === null ? '⚠️ اكتب مبلغ الشهر' : '✏️ ' + money(b.amount, { dec: 0 })) : (b.amount === null ? '⚠️ ' + esc(b.name) + ' · اكتب المبلغ' : esc(b.name) + ' ' + money(b.amount, { dec: 0 }))}</button>`).join('')}</div>`).join('') : ''}
       ${o.paused ? '' : `<div class="occ">${occ.map((d) => due(o, d)).join('')}</div>`}</div>`;
   }).join('') || '<p class="empty">ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.</p>'}
@@ -833,6 +833,7 @@ function instDetailSheet(p) {
     <div class="jbar"><i style="width:${pct}%"></i></div>
     <p class="muted small jline">${esc(co?.name || '')} · ${money(s.monthly, { dec: 0 })} × ${s.months} شهر</p>
     <p class="muted small jline">السعر ${money(p.price, { dec: 0 })}${+p.down ? ` · مقدّم ${money(p.down, { dec: 0 })}` : ''}${+p.fee ? ` · مصاريف ${money(p.fee, { dec: 0 })}` : ''}${p.t000 ? ' · تريبل زيرو' : ''}</p>
+    ${p.note ? `<p class="muted small jline">📝 ${esc(p.note)}</p>` : ''}
     <p class="muted small jline">${s.left > 0.5 ? `القسط الجاي: ${esc(fmtDay(s.nextDate))}${jamYear(s.nextDate)}` : '✅ خلّصت الأقساط'}</p>
     ${s.left > 0.5 ? '<button class="btn pri full" id="ipay">💸 ادفع قسط</button>' : ''}
   </section>
