@@ -330,6 +330,9 @@ export function filterTxns(f) {
     && (!f.account || t.accountId === f.account || t.toAccountId === f.account)
     && catMatch(t, f)
     && (!f.place || t.place === f.place)
+    && (!f.accs?.length || f.accs.includes(t.accountId) || f.accs.includes(t.toAccountId))
+    && (!f.places?.length || f.places.includes(t.place || '-'))
+    && (!f.cats?.length || (() => { const c = catOf(t.categoryId); return c ? f.cats.includes(D.splitCat(D.catName(c))[0]) : f.cats.includes('-'); })())
     && (!f.project || t.project === f.project)
     && (!q || [t.note, t.place, t.project, catOf(t.categoryId)?.name, D.catName(catOf(t.categoryId)), D.get(t.accountId)?.name, D.get(t.toAccountId)?.name, D.personName(t.personId), String(t.amount)]
       .some((x) => (x || '').toLowerCase().includes(q))));
@@ -532,13 +535,13 @@ function summaryCards(E, I, from, to) {
   return `<section class="card"><div class="ch"><h2>ملخص</h2></div><div class="sumgrid">${cells.join('')}</div></section>`;
 }
 
-function donutCard(rows, total) {
+function donutCard(rows, total, label = 'صرف الفترة') {
   if (!total) return '';
   const COLORS = ['#0b5d4f', '#f2a93b', '#e2643c', '#2d7fd3', '#b4547a', '#7fb69e', '#b9b2a4'];
   const slices = rows.length <= 6 ? rows : [...rows.slice(0, 5), { k: 'تانية', rest: true, v: D.sum(rows.slice(5).map((r) => r.v)), ids: rows.slice(5).flatMap((r) => r.ids) }];
   let at = 0;
   const parts = slices.map((r, i) => `${COLORS[i]} ${(at / total) * 100}% ${((at += r.v) / total) * 100}%`);
-  return `<section class="card donutbox"><div class="donut" style="background:conic-gradient(${parts.join(',')})"><div><span>صرف الفترة</span><b class="num">${money(total, { dec: 0 })}</b></div></div>
+  return `<section class="card donutbox"><div class="donut" style="background:conic-gradient(${parts.join(',')})"><div><span>${label}</span><b class="num">${money(total, { dec: 0 })}</b></div></div>
     <div class="legend">${slices.map((r, i) => `<button type="button" class="lg" data-ids="${r.ids.join(',')}" data-label="${esc(r.k || 'من غير تصنيف')}" ${r.rest ? '' : `data-trend="${esc('main:' + r.k)}"`}><i style="background:${COLORS[i]}"></i><span>${esc(r.k || 'من غير تصنيف')}</span><b class="num">${money(r.v, { dec: 0 })}</b></button>`).join('')}</div></section>`;
 }
 
@@ -580,7 +583,21 @@ function recurringCard(exp) {
   return `<section class="card"><div class="ch"><h2>مصاريف بتتكرر</h2><small class="muted">3 مرات أو أكتر</small></div>${rows.map((r) => `<button type="button" class="item" data-ids="${r.ids.join(',')}" data-label="${esc(r.name)}" data-trend="${esc('name:' + r.name.toLowerCase())}"><span class="grow"><span class="t">${esc(r.name)}</span><span class="s">${r.n} مرة · متوسط ${money(r.v / r.n, { dec: 0 })}</span></span><span class="num out">−${money(r.v, { dec: 0 })}</span></button>`).join('')}</section>`;
 }
 
-const rpFilter = { period: 'month', from: '', to: '', person: '', account: '', category: '', subcat: '', place: '', q: '', kind: 'expense' };
+const rpFilter = { period: 'month', from: '', to: '', person: '', account: '', category: '', subcat: '', place: '', q: '', kind: 'expense', view: 'pie', transfers: false, accs: [], cats: [], places: [] };
+function multiFilterSheet(f, done) {
+  const mains = [...new Set(D.categories().map((c) => D.splitCat(D.catName(c))[0]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+  const sec = (title, name, items, sel) => `<div class="field"><label>${title}</label><div class="mfwrap">${items.map(([v, l]) => `<label class="mf"><input type="checkbox" name="${name}" value="${esc(v)}" ${sel.includes(v) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>`;
+  openSheet(`<h3>☑️ فلتر متعدد</h3><div id="mfs">
+    ${sec('🏦 الحسابات', 'accs', D.accounts().map((a) => [a.id, esc(a.name)]), f.accs)}
+    ${sec('🗂️ البنود', 'cats', [...mains.map((m) => [m, esc(m)]), ['-', 'من غير تصنيف']], f.cats)}
+    ${sec('🏪 الأماكن', 'places', [...D.knownPlaces().map((p) => [p, esc(p)]), ['-', 'من غير مكان']], f.places)}
+    <p class="muted small">📝 للملاحظات استعمل خانة البحث اللي فوق.</p>
+    <div class="row gap"><button class="btn pri grow" id="mfok">OK ✅</button><button class="btn" id="mfall">الكل 🔄</button></div></div>`, (s) => {
+    const get = (n) => [...s.querySelectorAll(`[name=${n}]:checked`)].map((x) => x.value);
+    s.querySelector('#mfok').onclick = () => { f.accs = get('accs'); f.cats = get('cats'); f.places = get('places'); closeSheet(); done(); };
+    s.querySelector('#mfall').onclick = () => { f.accs = []; f.cats = []; f.places = []; closeSheet(); done(); };
+  });
+}
 export function report(root) {
   const f = rpFilter;
   const [from, to] = periodRange(f.period, f.from, f.to);
@@ -597,17 +614,20 @@ export function report(root) {
   }
   const mainOf = (t) => { const c = catOf(t.categoryId); return c ? D.splitCat(D.catName(c))[0] : ''; };
   const plainText = (h) => String(h).replace(/<[^>]*>/g, '');
-  const groupRows = (key) => {
+  const base = f.kind === 'income' ? inc : exp, T = f.kind === 'income' ? I : E;
+  const groupRows = (key, src = base) => {
     const m = new Map();
-    for (const t of exp) { const k = key(t) || ''; const r = m.get(k) || { k, v: 0, ids: [] }; r.v += +t.amount || 0; r.ids.push(t.id); m.set(k, r); }
+    for (const t of src) { const k = key(t) || ''; const r = m.get(k) || { k, v: 0, ids: [] }; r.v += +t.amount || 0; r.ids.push(t.id); m.set(k, r); }
     return [...m.values()].sort((a, b) => b.v - a.v);
   };
-  const group = (key, label, kind) => groupRows(key).map((r) => `<button type="button" class="bar" data-ids="${r.ids.join(',')}" data-label="${esc(plainText(label(r.k)))}" data-trend="${esc(kind + ':' + r.k)}"><div class="bl"><span>${label(r.k)}</span><span class="num">${money(r.v, { dec: 0 })} <small class="muted">${E ? Math.round((r.v / E) * 100) : 0}%</small></span></div><div class="track"><i style="width:${E ? (r.v / E) * 100 : 0}%"></i></div></button>`).join('') || '<p class="empty">—</p>';
+  const group = (key, label, kind, src = base, tot = T) => groupRows(key, src).map((r) => `<button type="button" class="bar" data-ids="${r.ids.join(',')}" data-label="${esc(plainText(label(r.k)))}" data-trend="${esc(kind + ':' + r.k)}"><div class="bl"><span>${label(r.k)}</span><span class="num">${money(r.v, { dec: 0 })} <small class="muted">${tot ? Math.round((r.v / tot) * 100) : 0}%</small></span></div><div class="track"><i style="width:${tot ? (r.v / tot) * 100 : 0}%"></i></div></button>`).join('') || '<p class="empty">—</p>';
   const days = from && to ? D.daysBetween(D.parseISO(from), D.parseISO(to < D.today() ? to : D.today())) + 1 : null;
   const delta = prevE != null && prevE > 0 ? Math.round(((E - prevE) / prevE) * 100) : null;
   root.innerHTML = `
   ${top('التقارير', { back: true, actions: `<button class="ib wide" id="xl">${ico('download')}<b>Excel</b></button>` })}
+  <div class="rtabs">${[['expense', '💸 مصروف'], ['income', '💰 دخل'], ['both', '⚖️ الاتنين']].map(([k, l]) => `<button type="button" data-rk="${k}" class="${f.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   ${filterBar(f, { kinds: false })}
+  <div class="rtools"><button type="button" class="pill" id="rmulti">☑️ فلتر متعدد${f.accs.length + f.cats.length + f.places.length ? ` (${f.accs.length + f.cats.length + f.places.length})` : ''}</button><label class="check"><input type="checkbox" id="rtr" ${f.transfers ? 'checked' : ''}> 🔁 حركات التحويل</label></div>
   <section class="hero slim">
     <div class="mini">
       <div><span>مصاريف</span><b class="num">${money(E, { dec: 0 })}</b></div>
@@ -617,18 +637,25 @@ export function report(root) {
     ${from ? `<p class="muted2 center">${fmtDay(from)} – ${fmtDay(to || D.today())}${days > 0 ? ` · متوسط اليوم ${money(E / days, { dec: 0 })}` : ''}</p>` : ''}
     ${delta != null ? `<p class="muted2 center">${delta > 0 ? `صرفتوا ${delta}% أكتر من الفترة اللي قبلها` : delta < 0 ? `صرفتوا ${-delta}% أقل من الفترة اللي قبلها 👏` : 'نفس الفترة اللي قبلها'} (${money(prevE, { dec: 0 })})</p>` : ''}
   </section>
-  ${monthlyChart(f)}
-  ${summaryCards(E, I, from, to)}
-  ${theme === 'circles' ? '' : reportBlock(exp)}
-  ${donutCard(groupRows(mainOf), E)}
+  <div class="rviews">${[['pie', '🥧', 'دونات'], ['trend', '📈', 'اتجاه'], ['bar', '📊', 'أعمدة']].map(([k, e, l]) => `<button type="button" data-rv="${k}" class="${f.view === k ? 'on' : ''}"><i>${e}</i><span>${l}</span></button>`).join('')}</div>
+  ${f.view === 'pie' ? `${donutCard(groupRows(mainOf), T, f.kind === 'income' ? 'دخل الفترة' : 'صرف الفترة')}
   <section class="card"><div class="ch"><h2>حسب البند</h2><small class="muted">دوس على بند تشوف تفاصيله</small></div>${group(mainOf, (k) => esc(k || 'من غير تصنيف'), 'main')}</section>
-  ${dayCharts(exp, from, to)}
+  ${f.kind === 'both' ? `<section class="card"><div class="ch"><h2>الدخل حسب البند</h2></div>${group(mainOf, (k) => esc(k || 'من غير تصنيف'), 'main', inc, I)}</section>` : ''}` : ''}
+  ${f.view === 'trend' ? `${monthlyChart(f)}${dayCharts(base, from, to)}` : ''}
+  ${f.view === 'bar' ? `<section class="card"><div class="ch"><h2>حسب البند</h2></div>${group(mainOf, (k) => esc(k || 'من غير تصنيف'), 'main')}</section>
   <section class="card"><div class="ch"><h2>حسب المكان</h2></div>${group((t) => t.place, (k) => (k ? '📍 ' + esc(k) : 'من غير مكان'), 'place')}</section>
   <section class="card"><div class="ch"><h2>حسب مين</h2></div>${group((t) => t.personId, (k) => esc(D.personName(k)), 'person')}</section>
-  <section class="card"><div class="ch"><h2>حسب الحساب</h2></div>${group((t) => t.accountId, (k) => accName(k), 'account')}</section>
-  ${recurringCard(exp)}
-  <section class="card"><div class="ch"><h2>أكبر 10 مصاريف</h2></div>${[...exp].sort((a, b) => b.amount - a.amount).slice(0, 10).map(txnRow).join('') || '<p class="empty">—</p>'}</section>`;
+  <section class="card"><div class="ch"><h2>حسب الحساب</h2></div>${group((t) => t.accountId, (k) => accName(k), 'account')}</section>` : ''}
+  ${summaryCards(E, I, from, to)}
+  ${theme === 'circles' ? '' : reportBlock(base)}
+  ${f.transfers ? (() => { const tr = list.filter((t) => t.kind === 'transfer'); return `<section class="card"><div class="ch"><h2>🔁 حركات التحويل</h2><small class="muted num">${money(D.sum(tr.map((t) => t.amount)), { dec: 0 })} · ${tr.length}</small></div>${[...tr].sort((a, b) => b.date.localeCompare(a.date)).map(txnRow).join('') || '<p class="empty">مفيش تحويلات في الفترة دي</p>'}<p class="muted small">دي للعرض بس، مش داخلة في إجمالي المصاريف (غير اللي ليه تصنيف).</p></section>`; })() : ''}
+  ${f.kind === 'income' ? '' : recurringCard(exp)}
+  <section class="card"><div class="ch"><h2>${f.kind === 'income' ? 'أكبر 10 دخل' : 'أكبر 10 مصاريف'}</h2></div>${[...base].sort((a, b) => b.amount - a.amount).slice(0, 10).map(txnRow).join('') || '<p class="empty">—</p>'}</section>`;
   bindFilters(root, f, () => report(root));
+  root.querySelectorAll('[data-rk]').forEach((b) => (b.onclick = () => { f.kind = b.dataset.rk; report(root); }));
+  root.querySelectorAll('[data-rv]').forEach((b) => (b.onclick = () => { f.view = b.dataset.rv; report(root); }));
+  root.querySelector('#rmulti').onclick = () => multiFilterSheet(f, () => report(root));
+  root.querySelector('#rtr').onchange = (e) => { f.transfers = e.target.checked; report(root); };
   bindLists(root);
   root.querySelector('#xl').onclick = () => exportTxns(list, `تقرير-${from || 'كل'}-${to || D.today()}.csv`);
 }
