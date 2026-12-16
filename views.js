@@ -740,7 +740,7 @@ function instSection(only) {
       const sub = s.left > 0.5 ? `${money(s.monthly, { dec: 0 })} × ${s.months} · فاضل ${s.leftMonths} شهر${p.t000 ? ' · 000' : ''}` : '✅ خلّص';
       return `<button class="item" data-instgo="${p.id}"><span class="ic">${mark('🛒', 'box')}</span><span class="grow"><span class="t">${esc(p.item)}</span><span class="s">${sub}</span></span><span class="amtcol"><span class="num ${s.left > 0.5 ? 'out' : 'in'}">${money(s.left, { dec: 0 })}</span><small class="dt">${s.nextDate ? 'قسط ' + esc(fmtDay(s.nextDate)) : ''}</small></span></button>`;
     }).join('');
-    return `<section class="card jam"><div class="ch"><h2>🏢 ${esc(co.name)}</h2><span class="row gap"><button class="btn sm pri" data-instadd="${co.id}">+ شراء</button><button class="btn sm" data-instco="${co.id}">✏️ تعديل</button></span></div>
+    return `<section class="card jam"><div class="ch"><h2 class="tap" data-instview="${co.id}">🏢 ${esc(co.name)} ›</h2><span class="row gap"><button class="btn sm pri" data-instadd="${co.id}">+ شراء</button><button class="btn sm" data-instco="${co.id}">✏️ تعديل</button></span></div>
       <div class="jbar"><i style="width:${pct}%"></i></div>
       <p class="muted small jline">المتاح ${money(cs.avail, { dec: 0 })} من ${money(co.limit, { dec: 0 })} · مستخدم ${money(cs.used, { dec: 0 })}</p>
       ${rows || '<p class="empty">مفيش عمليات على الشركة دي</p>'}</section>`;
@@ -750,8 +750,34 @@ function instSection(only) {
 }
 function bindInstSection(root) {
   root.querySelectorAll('[data-instadd]').forEach((b) => (b.onclick = () => F.instPlanSheet({ coId: b.dataset.instadd })));
+  root.querySelectorAll('[data-instview]').forEach((b) => (b.onclick = () => instCoDetailSheet(D.get(b.dataset.instview))));
   root.querySelectorAll('[data-instco]').forEach((b) => (b.onclick = () => F.instCoSheet(D.get(b.dataset.instco))));
   root.querySelectorAll('[data-instgo]').forEach((b) => (b.onclick = () => instDetailSheet(D.get(b.dataset.instgo))));
+}
+function instCoDetailSheet(co) {
+  const cs = D.instCoState(co), pct = co.limit ? Math.min(100, Math.max(0, (cs.used / co.limit) * 100)) : 0;
+  const sts = cs.plans.map((p) => ({ p, s: D.instState(p) })).sort((a, b) => (b.s.left > 0.5) - (a.s.left > 0.5) || (a.s.nextDate || 'z').localeCompare(b.s.nextDate || 'z'));
+  const active = sts.filter((x) => x.s.left > 0.5);
+  const monthly = D.sum(active.map((x) => Math.min(x.s.monthly, x.s.left)));
+  const nextD = active.map((x) => x.s.nextDate).sort()[0];
+  const rows = sts.map(({ p, s }) => {
+    const pp = s.financed ? Math.min(100, ((s.paid - (+p.down || 0)) / s.financed) * 100) : 100;
+    return `<button class="item col" data-instgo="${p.id}"><span class="row"><span class="ic">${mark('🛒', 'box')}</span><span class="grow"><span class="t">${esc(p.item)}</span><span class="s">${s.left > 0.5 ? `${money(s.monthly, { dec: 0 })} × ${s.months} · فاضل ${monthsAr(s.leftMonths)}` : '✅ خلّص'}</span></span><span class="amtcol"><span class="num ${s.left > 0.5 ? 'out' : 'in'}">${money(s.left, { dec: 0 })}</span><small class="dt">${s.nextDate ? 'قسط ' + esc(fmtDayY(s.nextDate)) : ''}</small></span></span><em class="track"><i class="bud" style="width:${pp}%"></i></em></button>`;
+  }).join('');
+  openSheet(`<h3>🏢 ${esc(co.name)}</h3><div class="jamsheet">
+  <section class="hero slim"><div class="mini three"><div><span>الليمت</span><b class="num">${money(co.limit, { dec: 0 })}</b></div><div><span>المستخدم</span><b class="num">${money(cs.used, { dec: 0 })}</b></div><div><span>المتاح</span><b class="num">${money(cs.avail, { dec: 0 })}</b></div></div></section>
+  <section class="card jam">
+    <div class="jbar"><i style="width:${pct}%"></i></div>
+    <p class="muted small jline">استخدمت ${Math.round(pct)}% من الليمت · فاضل ${money(Math.max(0, cs.avail), { dec: 0 })}</p>
+    <p class="muted small jline">${active.length ? `${active.length} عملية شغالة · أقساطها الشهرية ${money(monthly, { dec: 0 })}` : 'مفيش أقساط شغالة'}${nextD ? ` · أقرب قسط ${esc(fmtDayY(nextD))}` : ''}</p>
+    <button class="btn pri full" id="cadd">+ شراء جديد</button>
+  </section>
+  <section class="card"><div class="ch"><h2>🛒 العمليات</h2><small class="muted">${cs.plans.length}</small></div>${rows || '<p class="empty">مفيش عمليات على الشركة دي</p>'}</section></div>
+  <button class="btn full" id="cedit">✏️ تعديل الشركة</button>`, (el) => {
+    el.querySelector('#cadd').onclick = () => F.instPlanSheet({ coId: co.id });
+    el.querySelector('#cedit').onclick = () => F.instCoSheet(co);
+    el.querySelectorAll('[data-instgo]').forEach((b) => (b.onclick = () => instDetailSheet(D.get(b.dataset.instgo))));
+  });
 }
 function instDetailSheet(p) {
   const s = D.instState(p), pct = s.financed ? Math.min(100, (s.paid - (+p.down || 0)) / s.financed * 100) : 0;

@@ -622,3 +622,5 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .bsub small { display: block; font-weight: 500; margin-top: 2px; }
 .bsub em.track { font-style: normal; display: block; height: 5px; border-radius: 4px; background: var(--line); margin-top: 6px; overflow: hidden; } .bsub em.track i { display: block; height: 100%; background: var(--ok); } .bsub em.track i.over { background: #d9534f; }
 .mains small { font-weight: 500; }
+
+.ch h2.tap { cursor: pointer; } .item.col em.track { font-style: normal; margin: 6px 0 0; }
