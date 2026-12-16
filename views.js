@@ -639,7 +639,8 @@ export function obligationsView(root) {
   // if the start date is in a coming cycle, show that cycle (so the buttons say e.g. "ادفع 1 يناير")
   let c = D.cycle();
   if (from && D.parseISO(from) > c.end) c = D.cycle(D.parseISO(from));
-  const list = D.obligations().sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || a.name.localeCompare(b.name, 'ar'));
+  if (sessionStorage.getItem('bitna_oblsort') === '1') { oblSortView(root); return; }
+  const list = sortedObl();
   const WD = ['الأحد', 'الإتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   const tot = D.obligationTotals(c);
   const flt = ['paid', 'left'].includes(sessionStorage.getItem('bitna_oblflt')) ? sessionStorage.getItem('bitna_oblflt') : 'all';
@@ -652,24 +653,24 @@ export function obligationsView(root) {
     const btn = `<button class="pill ${d < D.today() ? 'bad' : ''}" data-pay="${o.id}|${d}">${s.paid ? 'كمّل الدفع' : 'ادفع'} ${fmtDay(d)}</button>`;
     return s.paid ? `<span class="partial">اتدفع ${money(s.paid, { dec: 0 })} · باقي ${money(s.left, { dec: 0 })}</span>${btn}` : btn;
   };
-  root.innerHTML = `
-  ${top('الالتزامات', { back: true })}
-  <section class="hero slim"><div class="mini three"><div data-flt="all" class="${flt === 'all' ? 'on' : ''}"><span>الإجمالي</span><b class="num">${money(tot.total, { dec: 0 })}</b></div><div data-flt="paid" class="${flt === 'paid' ? 'on' : ''}"><span>اتدفع</span><b class="num">${money(tot.paid, { dec: 0 })}</b></div><div data-flt="left" class="${flt === 'left' ? 'on' : ''}"><span>الباقي</span><b class="num">${money(tot.left, { dec: 0 })}</b></div></div><p class="muted2 small">${flt === 'paid' ? '✅ بتشوف اللي اتدفع بس · دوس على الإجمالي ترجع للكل' : flt === 'left' ? '⏳ بتشوف الباقي بس · دوس على الإجمالي ترجع للكل' : 'دوس على اتدفع أو الباقي عشان تفلتر'}<br>الدورة دي: ${fmtDay(D.iso(c.start))} – ${fmtDay(D.iso(c.end))}</p></section>
-  <div class="row gap"><button class="pill" id="oblfrom">📌 الالتزامات بتبدأ من ${from ? esc(fmtDay(from)) + jamYear(from) : 'أول ما أسجّل'} ✏️</button></div>
-  <section class="card">
+  const oblCard = `<section class="card">
   ${list.filter(matchOb).map((o) => {
     const occ = D.occurrences(o, c.start, c.end);
     return `<div class="ob ${o.paused ? 'arch' : ''}"><button class="item" data-ob="${o.id}"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(o.name)}</span><span class="s">${o.freq === 'weekly' ? 'كل ' + WD[o.day] : 'يوم ' + o.day + ' في الشهر'} · ${accName(o.accountId)}${o.toAccountId ? ' ← ' + accName(o.toAccountId) : ''} ${pTag(o.personId)}${o.paused ? ' · متوقف' : ''}</span></span><span class="num">${money(o.bills?.length ? D.sum(occ.map((d) => D.billsOf(o, d).amount)) : o.amount, { dec: 0 })}</span></button>
       ${o.bills?.length && !o.paused ? occ.map((d) => `<div class="occ">${D.billsOf(o, d).list.map((b) => `<button class="pill ${b.amount === null ? 'bad' : ''}" data-bill="${o.id}|${d}|${esc(b.name)}">${b.name === '_' ? (b.amount === null ? '⚠️ اكتب مبلغ الشهر' : '✏️ ' + money(b.amount, { dec: 0 })) : (b.amount === null ? '⚠️ ' + esc(b.name) + ' · اكتب المبلغ' : esc(b.name) + ' ' + money(b.amount, { dec: 0 }))}</button>`).join('')}</div>`).join('') : ''}
       ${o.paused ? '' : `<div class="occ">${occ.map((d) => due(o, d)).join('')}</div>`}</div>`;
   }).join('') || '<p class="empty">ضيف الحاجات اللي بتدفعوها كل شهر أو كل أسبوع، وهتتخصم من المصروف اليومي لحد ما تدفعوها.</p>'}
-  </section>
-  ${jamiasSection(extra)}
-  ${instSection(extra)}`;
+  </section>`;
+  root.innerHTML = `
+  ${top('الالتزامات', { back: true })}
+  <section class="hero slim"><div class="mini three"><div data-flt="all" class="${flt === 'all' ? 'on' : ''}"><span>الإجمالي</span><b class="num">${money(tot.total, { dec: 0 })}</b></div><div data-flt="paid" class="${flt === 'paid' ? 'on' : ''}"><span>اتدفع</span><b class="num">${money(tot.paid, { dec: 0 })}</b></div><div data-flt="left" class="${flt === 'left' ? 'on' : ''}"><span>الباقي</span><b class="num">${money(tot.left, { dec: 0 })}</b></div></div><p class="muted2 small">${flt === 'paid' ? '✅ بتشوف اللي اتدفع بس · دوس على الإجمالي ترجع للكل' : flt === 'left' ? '⏳ بتشوف الباقي بس · دوس على الإجمالي ترجع للكل' : 'دوس على اتدفع أو الباقي عشان تفلتر'}<br>الدورة دي: ${fmtDay(D.iso(c.start))} – ${fmtDay(D.iso(c.end))}</p></section>
+  <div class="row gap"><button class="pill" id="oblsort">↕️ ترتيب</button><button class="pill" id="oblfrom">📌 الالتزامات بتبدأ من ${from ? esc(fmtDay(from)) + jamYear(from) : 'أول ما أسجّل'} ✏️</button></div>
+  ${secOrder().map((k) => k === 'obl' ? oblCard : k === 'jam' ? jamiasSection(extra) : instSection(extra)).join('')}`;
   bindJamiasSection(root);
   bindInstSection(root);
   root.querySelectorAll('[data-ob]').forEach((b) => (b.onclick = () => F.obligationSheet(D.get(b.dataset.ob))));
   root.querySelectorAll('[data-flt]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_oblflt', b.dataset.flt); obligationsView(root); }));
+  root.querySelector('#oblsort')?.addEventListener('click', () => { sessionStorage.setItem('bitna_oblsort', '1'); obligationsView(root); });
   root.querySelector('#oblfrom')?.addEventListener('click', () => F.oblFromSheet());
   root.querySelectorAll('[data-bill]').forEach((b) => (b.onclick = () => { const [id, d, n] = b.dataset.bill.split('|'); F.billSheet(D.get(id), d, n); }));
   root.querySelectorAll('[data-unpay]').forEach((b) => (b.onclick = () => { const [id, d] = b.dataset.unpay.split('|'); F.unpayObligation(id, d); }));
@@ -714,7 +715,7 @@ const fmtDayY = (d) => (d ? fmtDay(d) + jamYear(d) : '');
 const jamYear = (d) => (d.slice(0, 4) !== D.today().slice(0, 4) ? ' ' + d.slice(0, 4) : '');
 // compact list shown at the bottom of the obligations page; tapping one opens its page
 function jamiasSection(only) {
-  const list = D.jamias().filter((j) => !only || only.has(j.id)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+  const list = sortedJam().filter((j) => !only || only.has(j.id));
   const rows = list.map((j) => {
     const s = D.jamiaState(j);
     const lastD = D.addMonths(j.start || D.today(), (+j.months || 1) - 1);
@@ -730,6 +731,43 @@ function bindJamiasSection(root) {
   root.querySelectorAll('[data-jamgo]').forEach((b) => (b.onclick = () => jamiaDetailSheet(D.get(b.dataset.jamgo))));
 }
 
+// ---- manual order (the "ترتيب" button on the obligations page) ----
+const ordOf = (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9);
+const SECTIONS = { obl: '📅 الالتزامات', jam: '🤝 الجمعيات', inst: '🛒 شركات التقسيط' };
+const secOrder = () => { const s = D.settings().oblSections; const base = ['obl', 'jam', 'inst']; return Array.isArray(s) ? [...s.filter((k) => base.includes(k)), ...base.filter((k) => !s.includes(k))] : base; };
+const sortedObl = () => D.obligations().sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || ordOf(a, b) || a.name.localeCompare(b.name, 'ar'));
+const sortedJam = () => D.jamias().sort((a, b) => ordOf(a, b) || (a.name || '').localeCompare(b.name || '', 'ar'));
+const sortedCos = () => D.instCos().sort((a, b) => ordOf(a, b) || (a.name || '').localeCompare(b.name || '', 'ar'));
+const sortedPlans = (coId) => D.instPlans().filter((p) => p.coId === coId).sort((a, b) => ordOf(a, b) || (a.item || '').localeCompare(b.item || '', 'ar'));
+function moveInList(list, id, dir) {
+  const i = list.findIndex((x) => x.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  list.forEach((x, k) => { if (x.order !== k) D.put({ ...D.get(x.id), order: k }); });
+}
+function oblSortView(root) {
+  if (D.isLimited()) { sessionStorage.removeItem('bitna_oblsort'); toast('للقراءة بس 👀'); obligationsView(root); return; }
+  const btns = (kind, id) => `<span class="mvb"><button type="button" data-mv="${kind}|${id}|-1" aria-label="فوق">▲</button><button type="button" data-mv="${kind}|${id}|1" aria-label="تحت">▼</button></span>`;
+  const row = (kind, o, label, sub = '', cls = '') => `<div class="item sortrow ${cls}"><span class="grow"><span class="t">${esc(label)}</span>${sub ? `<span class="s">${sub}</span>` : ''}</span>${btns(kind, o.id)}</div>`;
+  const body = { obl: () => sortedObl().map((o) => row('obl', o, o.name, `${money(o.bills?.length ? 0 : o.amount, { dec: 0 })}${o.paused ? ' · متوقف' : ''}`)).join('') || '<p class="empty">مفيش التزامات</p>',
+    jam: () => sortedJam().map((j) => row('jam', j, j.name)).join('') || '<p class="empty">مفيش جمعيات</p>',
+    inst: () => sortedCos().map((co) => `${row('co', co, '🏢 ' + co.name)}${sortedPlans(co.id).map((p) => row('plan:' + co.id, p, p.item, '', 'sub')).join('')}`).join('') || '<p class="empty">مفيش شركات تقسيط</p>' };
+  const order = secOrder();
+  root.innerHTML = `${top('ترتيب الالتزامات', { back: false, actions: '<button class="btn sm pri" id="sortdone">تم ✅</button>' })}
+  <p class="muted sub">دوس ▲ ▼ عشان تحرّك أي حاجة لفوق أو تحت. تقدر ترتّب الأقسام نفسها وما بداخلها.</p>
+  ${order.map((k) => `<section class="card"><div class="ch"><h2>${SECTIONS[k]}</h2>${btns('sec', k)}</div>${body[k]()}</section>`).join('')}`;
+  root.querySelector('#sortdone').onclick = () => { sessionStorage.removeItem('bitna_oblsort'); obligationsView(root); };
+  root.querySelectorAll('[data-mv]').forEach((b) => (b.onclick = () => {
+    const [kind, id, d] = b.dataset.mv.split('|'), dir = +d;
+    if (kind === 'sec') { const o = secOrder(), i = o.indexOf(id), j = i + dir; if (j >= 0 && j < o.length) { [o[i], o[j]] = [o[j], o[i]]; D.put({ ...D.settings(), type: 'settings', id: 'settings', oblSections: o }); } }
+    else if (kind === 'obl') moveInList(sortedObl(), id, dir);
+    else if (kind === 'jam') moveInList(sortedJam(), id, dir);
+    else if (kind === 'co') moveInList(sortedCos(), id, dir);
+    else if (kind.startsWith('plan:')) moveInList(sortedPlans(kind.slice(5)), id, dir);
+    const y = scrollY; oblSortView(root); scrollTo(0, y);
+  }));
+}
+
 // ================= INSTALMENT COMPANIES =================
 const CO_COLORS = [['#f7c948', '#f2a93b', '#3a2c00'], ['#14a38b', '#0b6f63', '#fff'], ['#3b82f6', '#1d4ed8', '#fff'], ['#8b5cf6', '#6d28d9', '#fff'], ['#f97316', '#c2410c', '#fff'], ['#ec4899', '#be185d', '#fff']];
 const coColor = (co) => CO_COLORS[Number.isInteger(+co.color) && co.color !== '' && co.color != null ? +co.color % CO_COLORS.length : [...(co.id || co.name || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % CO_COLORS.length];
@@ -741,10 +779,10 @@ function coCardHTML(co, cs) {
   return `<div class="cocard" data-instview="${co.id}" style="background:linear-gradient(135deg,${c1},${c2});color:${fg}">${coLogo(co) ? `<img class="cologo" src="${coLogo(co)}" alt="">` : ''}<span class="copill">${esc(co.name)}</span><small class="colbl">المتاح</small><div class="coamt"><b class="num">${money(Math.max(0, cs.avail), { dec: 0 })}</b></div><div class="cobar"><i style="width:${pct}%"></i></div><div class="corow"><span>الليمت الكلي</span><span class="num">${money(co.limit, { dec: 0 })}</span></div><div class="corow"><span>المستخدم</span><span class="num">${money(cs.used, { dec: 0 })}</span></div></div>`;
 }
 function instSection(only) {
-  const cos = D.instCos().filter((co) => !only || D.instPlans().some((p) => p.coId === co.id && only.has(p.id))).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+  const cos = sortedCos().filter((co) => !only || D.instPlans().some((p) => p.coId === co.id && only.has(p.id)));
   const card = (co) => {
     const cs = D.instCoState(co), pct = co.limit ? Math.min(100, Math.max(0, (cs.avail / co.limit) * 100)) : 0, usedPct = co.limit ? Math.min(100, Math.max(0, (cs.used / co.limit) * 100)) : 0;
-    const rows = cs.plans.filter((p) => !only || only.has(p.id)).map((p) => {
+    const rows = sortedPlans(co.id).filter((p) => !only || only.has(p.id)).map((p) => {
       const s = D.instState(p);
       const sub = s.left > 0.5 ? `${money(s.monthly, { dec: 0 })} × ${s.months} · فاضل ${s.leftMonths} شهر${p.t000 ? ' · 000' : ''}` : '✅ خلّص';
       return `<button class="item" data-instgo="${p.id}"><span class="ic">${mark('🛒', 'box')}</span><span class="grow"><span class="t">${esc(p.item)}</span><span class="s">${sub}</span></span><span class="amtcol"><span class="num ${s.left > 0.5 ? 'out' : 'in'}">${money(s.left, { dec: 0 })}</span><small class="dt">${s.nextDate ? 'قسط ' + esc(fmtDay(s.nextDate)) : ''}</small></span></button>`;
@@ -763,7 +801,7 @@ function bindInstSection(root) {
 }
 function instCoDetailSheet(co) {
   const cs = D.instCoState(co), pct = co.limit ? Math.min(100, Math.max(0, (cs.avail / co.limit) * 100)) : 0, usedPct = co.limit ? Math.min(100, Math.max(0, (cs.used / co.limit) * 100)) : 0;
-  const sts = cs.plans.map((p) => ({ p, s: D.instState(p) })).sort((a, b) => (b.s.left > 0.5) - (a.s.left > 0.5) || (a.s.nextDate || 'z').localeCompare(b.s.nextDate || 'z'));
+  const sts = sortedPlans(co.id).map((p) => ({ p, s: D.instState(p) }));
   const active = sts.filter((x) => x.s.left > 0.5);
   const monthly = D.sum(active.map((x) => Math.min(x.s.monthly, x.s.left)));
   const nextD = active.map((x) => x.s.nextDate).sort()[0];
