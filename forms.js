@@ -263,7 +263,7 @@ export function txnSheet(t = {}, preset = {}) {
     const fillMains = () => { s.querySelector('#dl-mains').innerHTML = [...new Set(D.categories(kindNow()).map((c) => D.splitCat(c.name)[0]))].map((m) => `<option value="${esc(m)}">`).join(''); };
     showCat(); fillMains();
     s.querySelector('#cpback').onclick = () => { pick.hidden = true; };
-    const onBack = (e) => { if (!s.isConnected) { window.removeEventListener('sheetback', onBack); return; } if (!pick.hidden) { pick.hidden = true; e.detail.handled = true; } };
+    const onBack = (e) => { if (!s.isConnected) { window.removeEventListener('sheetback', onBack); return; } if (!pick.hidden) { pick.hidden = true; e.detail.handled = true; } else if (!pad.hidden) { pad.hidden = true; e.detail.handled = true; } };
     window.addEventListener('sheetback', onBack);
     s.querySelector('.frow.only-cat').onclick = () => s.querySelector('#pickcat').click();
     s.querySelector('#pickcat').onclick = (e) => { e.stopPropagation(); pick.hidden = !pick.hidden; pad.hidden = true; if (!pick.hidden) requestAnimationFrame(() => scrollToChosen(s)); };
