@@ -733,10 +733,12 @@ function bindJamiasSection(root) {
 // ================= INSTALMENT COMPANIES =================
 const CO_COLORS = [['#f7c948', '#f2a93b', '#3a2c00'], ['#14a38b', '#0b6f63', '#fff'], ['#3b82f6', '#1d4ed8', '#fff'], ['#8b5cf6', '#6d28d9', '#fff'], ['#f97316', '#c2410c', '#fff'], ['#ec4899', '#be185d', '#fff']];
 const coColor = (co) => CO_COLORS[Number.isInteger(+co.color) && co.color !== '' && co.color != null ? +co.color % CO_COLORS.length : [...(co.id || co.name || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % CO_COLORS.length];
+const CO_LOGOS = [[/sou?hoola|سهولة|سهوله/i, 'souhoola'], [/aman|أمان|امان/i, 'aman'], [/halan|حالا/i, 'halan']];
+const coLogo = (co) => co.logo || (CO_LOGOS.find(([re]) => re.test(co.name || '')) ? `img/co/${CO_LOGOS.find(([re]) => re.test(co.name || ''))[1]}.png` : '');
 // a card per company: name, what is still available, the bar (full = nothing used) and the total limit
 function coCardHTML(co, cs) {
   const [c1, c2, fg] = coColor(co), pct = co.limit ? Math.min(100, Math.max(0, (cs.avail / co.limit) * 100)) : 0;
-  return `<div class="cocard" data-instview="${co.id}" style="background:linear-gradient(135deg,${c1},${c2});color:${fg}"><span class="copill">${esc(co.name)}</span><small class="colbl">المتاح</small><div class="coamt"><b class="num">${money(Math.max(0, cs.avail), { dec: 0 })}</b></div><div class="cobar"><i style="width:${pct}%"></i></div><div class="corow"><span>الليمت الكلي</span><span class="num">${money(co.limit, { dec: 0 })}</span></div><div class="corow"><span>المستخدم</span><span class="num">${money(cs.used, { dec: 0 })}</span></div></div>`;
+  return `<div class="cocard" data-instview="${co.id}" style="background:linear-gradient(135deg,${c1},${c2});color:${fg}">${coLogo(co) ? `<img class="cologo" src="${coLogo(co)}" alt="">` : ''}<span class="copill">${esc(co.name)}</span><small class="colbl">المتاح</small><div class="coamt"><b class="num">${money(Math.max(0, cs.avail), { dec: 0 })}</b></div><div class="cobar"><i style="width:${pct}%"></i></div><div class="corow"><span>الليمت الكلي</span><span class="num">${money(co.limit, { dec: 0 })}</span></div><div class="corow"><span>المستخدم</span><span class="num">${money(cs.used, { dec: 0 })}</span></div></div>`;
 }
 function instSection(only) {
   const cos = D.instCos().filter((co) => !only || D.instPlans().some((p) => p.coId === co.id && only.has(p.id))).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));

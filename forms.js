@@ -882,15 +882,31 @@ export function instCoSheet(co = {}) {
     <h3>${co.id ? 'تعديل الشركة' : '🏢 شركة تقسيط جديدة'}</h3>
     <div class="field"><label>الاسم</label><input name="name" value="${esc(co.name || '')}" placeholder="أمان، فاليو، سهولة، حالا..." ${co.id ? '' : 'autofocus'}></div>
     <div class="field"><label>الرصيد (الحد الائتماني)</label><div class="amount sm"><input name="limit" inputmode="decimal" value="${co.limit ?? ''}"><span>${CUR}</span></div></div>
+    <div class="field"><label>اللوجو <small class="muted">(اختياري · سهولة وأمان وحالا بيتحطوا لوحدهم)</small></label><div class="row gap"><label class="btn sm grow" for="cologo">🖼️ اختار صورة</label><input type="file" id="cologo" accept="image/*" hidden><button type="button" class="btn sm" id="clogo" ${co.logo ? '' : 'hidden'}>شيل اللوجو</button><img id="logoprev" class="logoprev" ${co.logo ? `src="${co.logo}"` : 'hidden'} alt=""></div></div>
     <div class="field"><label>لون الكارت</label><div class="row gap cosw">${['#f7c948', '#14a38b', '#3b82f6', '#8b5cf6', '#f97316', '#ec4899'].map((c, i) => `<label class="sw"><input type="radio" name="color" value="${i}" ${String(co.color ?? '') === String(i) ? 'checked' : ''}><span style="background:${c}"></span></label>`).join('')}<label class="sw auto"><input type="radio" name="color" value="" ${co.color === undefined || co.color === '' ? 'checked' : ''}><span>تلقائي</span></label></div></div>
     <div class="row gap"><button class="btn pri grow">حفظ</button>${co.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
   </form>`, (s) => {
     const f = s.querySelector('#ic');
+    let logo = co.logo || '';
+    s.querySelector('#cologo').onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        const h = 96, w = Math.max(24, Math.round(img.width * h / img.height)), cv = document.createElement('canvas');
+        cv.width = Math.min(w, 320); cv.height = h;
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, h); cx.drawImage(img, 0, 0, cv.width, h);
+        logo = cv.toDataURL('image/jpeg', 0.85);
+        const pv = s.querySelector('#logoprev'); pv.src = logo; pv.hidden = false; s.querySelector('#clogo').hidden = false;
+      };
+      img.src = URL.createObjectURL(file);
+    };
+    s.querySelector('#clogo').onclick = () => { logo = ''; s.querySelector('#logoprev').hidden = true; s.querySelector('#clogo').hidden = true; };
     f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(f), limit = num(d.limit);
       if (!d.name || !(limit > 0)) { toast('اكتب الاسم والرصيد'); return; }
-      D.put({ ...co, type: 'instco', name: d.name.trim(), limit, color: d.color === undefined ? '' : d.color });
+      D.put({ ...co, type: 'instco', name: d.name.trim(), limit, color: d.color === undefined ? '' : d.color, logo });
       closeSheet(); toast('اتحفظت ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
