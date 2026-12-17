@@ -663,3 +663,5 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .mf input { position: absolute; opacity: 0; pointer-events: none; }
 .mf span { display: inline-block; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line, #d5dde6); font-weight: 700; cursor: pointer; }
 .mf input:checked + span { background: var(--pri, #0b5d4f); color: #fff; border-color: var(--pri, #0b5d4f); }
+
+.blocks.lastwide .blk:last-child { grid-column: span 2; }

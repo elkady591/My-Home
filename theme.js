@@ -148,7 +148,7 @@ function byMain(list) {
 const top = (rows, n) => (rows.length <= n ? rows : [...rows.slice(0, n - 1), { c: null, label: 'تانية', v: D.sum(rows.slice(n - 1).map((r) => r.v)), ids: rows.slice(n - 1).flatMap((r) => r.ids) }]);
 
 const amount = (v) => `<b class="num">${money(v, { dec: 0 })}</b>`;
-const tiles = (rows) => `<div class="blocks n${rows.length}">${rows.map((r) => `<a href="#report" data-ids="${r.ids.join(',')}" data-label="${esc(r.label)}" class="blk ${r.c ? tone(r.c) : 'c0'}">${r.c ? glyph(r.c) : svg('box')}<span>${esc(r.label)}</span>${amount(r.v)}</a>`).join('')}</div>`;
+const tiles = (rows) => `<div class="blocks n${rows.length}${rows.length >= 4 && rows.length % 2 === 0 ? ' lastwide' : ''}">${rows.map((r) => `<a href="#report" data-ids="${r.ids.join(',')}" data-label="${esc(r.label)}" class="blk ${r.c ? tone(r.c) : 'c0'}">${r.c ? glyph(r.c) : svg('box')}<span>${esc(r.label)}</span>${amount(r.v)}</a>`).join('')}</div>`;
 
 // what the chosen look adds to the home page, under the daily amount
 export function homeBlock(cycleExpenses) {
@@ -161,7 +161,7 @@ export function homeBlock(cycleExpenses) {
     return `<h2 class="sect">سجّل بدوسة</h2><div class="quick">${often.map((c) => { const [main, sub] = D.splitCat(c.name); return `<button type="button" data-quick="${c.id}"><span class="ic ${tone(c)}">${glyph(c)}</span><small>${esc(word(sub || main, c.ar))}</small></button>`; }).join('')}</div>`;
   }
   if (theme === 'blocks' || theme === 'teal') {
-    const rows = top(byMain(cycleExpenses), 5);
+    const rows = byMain(cycleExpenses);
     return rows.length ? tiles(rows) : '';
   }
   return '';
@@ -172,7 +172,7 @@ export function reportBlock(expenses) {
   const rows = byMain(expenses);
   const total = D.sum(rows.map((r) => r.v));
   if (!total) return '';
-  if (theme === 'blocks' || theme === 'teal') return tiles(top(rows, 5));
+  if (theme === 'blocks' || theme === 'teal') return tiles(rows);
   if (theme !== 'circles') return '';
   const COLORS = ['#4A37A8', '#0F5C4A', '#E2643C', '#F2A93B', '#2D7FD3', '#B9B2A4'];
   const slices = top(rows, 6);

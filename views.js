@@ -854,6 +854,13 @@ function instDetailSheet(p) {
   const s = D.instState(p), pct = s.financed ? Math.min(100, (s.paid - (+p.down || 0)) / s.financed * 100) : 0;
   const co = D.get(p.coId);
   const pays = [...s.pays].sort((a, b) => b.date.localeCompare(a.date));
+  const asc = [...s.pays].sort((x, y) => x.date.localeCompare(y.date));
+  const schedRows = [];
+  for (let m = 0; m < s.months; m++) {
+    const date = D.addMonths(p.start || D.today(), m), paid = m < s.done, next = m === s.done && s.left > 0.5, tx = paid ? asc[m] : null;
+    const tag = m === s.months - 1 ? 'آخر قسط' : '';
+    schedRows.push(`<${tx ? 'button' : 'div'} class="item sch ${paid ? 'ok' : next ? 'nx' : ''}" ${tx ? `data-txn="${tx.id}"` : ''}><span class="ic">${paid ? '✅' : next ? '⏳' : '▫️'}</span><span class="grow"><span class="t">${esc(fmtDayY(date))}</span><span class="s">${paid ? 'اتدفع' : next ? 'القسط الجاي' : 'لسه'}${tag ? ' · ' + tag : ''}</span></span><span class="num ${paid ? 'in' : ''}">${money(s.monthly, { dec: 0 })}</span></${tx ? 'button' : 'div'}>`);
+  }
   openSheet(`<h3>🛒 ${esc(p.item)}</h3><div class="jamsheet">
   <section class="hero slim"><div class="mini three"><div><span>اتدفع</span><b class="num">${money(s.paid, { dec: 0 })}</b></div><div><span>الباقي</span><b class="num">${money(s.left, { dec: 0 })}</b></div><div><span>فاضل</span><b class="num">${s.leftMonths} شهر</b></div></div></section>
   <section class="card jam">
@@ -864,7 +871,7 @@ function instDetailSheet(p) {
     <p class="muted small jline">${s.left > 0.5 ? `القسط الجاي: ${esc(fmtDay(s.nextDate))}${jamYear(s.nextDate)}` : '✅ خلّصت الأقساط'}</p>
     ${s.left > 0.5 ? '<button class="btn pri full" id="ipay">💸 ادفع قسط</button>' : ''}
   </section>
-  <section class="card"><div class="ch"><h2>الأقساط اللي اتدفعت</h2></div>${pays.map((t) => `<button class="item" data-txn="${t.id}"><span class="ic">${mark('💸', 'swap')}</span><span class="grow"><span class="t">قسط</span><span class="s">${accName(t.accountId)}</span></span><span class="amtcol"><span class="num out">${money(t.amount, { dec: 0 })}</span><small class="dt">${esc(fmtDay(t.date))}</small></span></button>`).join('') || '<p class="empty">لسه ما اتسجّلش قسط</p>'}</section></div>
+  <section class="card"><div class="ch"><h2>📆 جدول الأقساط</h2><small class="muted">${s.done} من ${s.months} اتدفعوا</small></div>${schedRows.join('')}</section></div>
   <button class="btn full" id="iedit">✏️ تعديل العملية</button>`, (el) => {
     el.querySelector('#iedit').onclick = () => F.instPlanSheet(p);
     el.querySelector('#ipay')?.addEventListener('click', () => F.instPay(p));
