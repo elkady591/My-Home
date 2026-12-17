@@ -774,25 +774,46 @@ function moveInList(list, id, dir) {
 }
 function oblSortView(root) {
   if (D.isLimited()) { sessionStorage.removeItem('bitna_oblsort'); toast('للقراءة بس 👀'); obligationsView(root); return; }
-  const btns = (kind, id) => `<span class="mvb"><button type="button" data-mv="${kind}|${id}|-1" aria-label="فوق">▲</button><button type="button" data-mv="${kind}|${id}|1" aria-label="تحت">▼</button></span>`;
-  const row = (kind, o, label, sub = '', cls = '') => `<div class="item sortrow ${cls}"><span class="grow"><span class="t">${esc(label)}</span>${sub ? `<span class="s">${sub}</span>` : ''}</span>${btns(kind, o.id)}</div>`;
+  const grip = '<span class="handle" aria-label="اسحب">☰</span>';
+  const row = (g, o, label, sub = '', cls = '') => `<div class="item sortrow ${cls}" data-g="${g}" data-id="${o.id}"><span class="grow"><span class="t">${esc(label)}</span>${sub ? `<span class="s">${sub}</span>` : ''}</span>${grip}</div>`;
   const body = { obl: () => sortedObl().map((o) => row('obl', o, o.name, `${money(o.bills?.length ? 0 : o.amount, { dec: 0 })}${o.paused ? ' · متوقف' : ''}`)).join('') || '<p class="empty">مفيش التزامات</p>',
     jam: () => sortedJam().map((j) => row('jam', j, j.name)).join('') || '<p class="empty">مفيش جمعيات</p>',
-    inst: () => sortedCos().map((co) => `${row('co', co, '🏢 ' + co.name)}${sortedPlans(co.id).map((p) => row('plan:' + co.id, p, p.item, '', 'sub')).join('')}`).join('') || '<p class="empty">مفيش شركات تقسيط</p>' };
+    inst: () => sortedCos().map((co) => `<div class="cogrp" data-g="co" data-id="${co.id}">${row('co-self', co, '🏢 ' + co.name)}${sortedPlans(co.id).map((p) => row('plan:' + co.id, p, p.item, '', 'sub')).join('')}</div>`).join('') || '<p class="empty">مفيش شركات تقسيط</p>' };
   const order = secOrder();
   root.innerHTML = `${top('ترتيب الالتزامات', { back: false, actions: '<button class="btn sm pri" id="sortdone">تم ✅</button>' })}
-  <p class="muted sub">دوس ▲ ▼ عشان تحرّك أي حاجة لفوق أو تحت. تقدر ترتّب الأقسام نفسها وما بداخلها.</p>
-  ${order.map((k) => `<section class="card"><div class="ch"><h2>${SECTIONS[k]}</h2>${btns('sec', k)}</div>${body[k]()}</section>`).join('')}`;
+  <p class="muted sub">اسحب ☰ لفوق أو تحت عشان ترتّب أي حاجة. تقدر ترتّب الأقسام نفسها وما بداخلها.</p>
+  <div id="secs">${order.map((k) => `<section class="card" data-g="sec" data-id="${k}"><div class="ch"><h2>${SECTIONS[k]}</h2>${grip}</div>${body[k]()}</section>`).join('')}</div>`;
   root.querySelector('#sortdone').onclick = () => { sessionStorage.removeItem('bitna_oblsort'); obligationsView(root); };
-  root.querySelectorAll('[data-mv]').forEach((b) => (b.onclick = () => {
-    const [kind, id, d] = b.dataset.mv.split('|'), dir = +d;
-    if (kind === 'sec') { const o = secOrder(), i = o.indexOf(id), j = i + dir; if (j >= 0 && j < o.length) { [o[i], o[j]] = [o[j], o[i]]; D.put({ ...D.settings(), type: 'settings', id: 'settings', oblSections: o }); } }
-    else if (kind === 'obl') moveInList(sortedObl(), id, dir);
-    else if (kind === 'jam') moveInList(sortedJam(), id, dir);
-    else if (kind === 'co') moveInList(sortedCos(), id, dir);
-    else if (kind.startsWith('plan:')) moveInList(sortedPlans(kind.slice(5)), id, dir);
-    const y = scrollY; oblSortView(root); scrollTo(0, y);
-  }));
+  const save = (g, ids) => {
+    if (g === 'sec') D.put({ ...D.settings(), type: 'settings', id: 'settings', oblSections: ids });
+    else ids.forEach((id, k) => { const r = D.get(id); if (r && r.order !== k) D.put({ ...r, order: k }); });
+  };
+  root.querySelectorAll('.handle').forEach((h) => {
+    h.onpointerdown = (e) => {
+      const el = h.closest('[data-g]'); if (!el) return;
+      const g = el.dataset.g === 'co-self' ? 'co' : el.dataset.g;
+      const node = g === 'co' && el.dataset.g === 'co-self' ? el.parentElement : el;
+      const parent = node.parentElement, same = () => [...parent.children].filter((c) => c.dataset.g === node.dataset.g);
+      e.preventDefault(); node.classList.add('dragging');
+      let lastY = e.clientY;
+      const move = (ev) => {
+        lastY = ev.clientY;
+        const sibs = same().filter((c) => c !== node);
+        const next = sibs.find((c) => { const r = c.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+        if (next) { if (node.nextElementSibling !== next) parent.insertBefore(node, next); }
+        else if (sibs.length) { const last = sibs[sibs.length - 1]; if (last.nextElementSibling !== node) parent.insertBefore(node, last.nextElementSibling); }
+        if (ev.clientY < 90) scrollBy(0, -14); else if (ev.clientY > innerHeight - 110) scrollBy(0, 14);
+      };
+      const tick = setInterval(() => { if (lastY < 90) scrollBy(0, -10); else if (lastY > innerHeight - 110) scrollBy(0, 10); }, 30);
+      const up = () => {
+        clearInterval(tick); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        node.classList.remove('dragging');
+        save(node.dataset.g === 'co' ? 'co' : node.dataset.g, same().map((c) => c.dataset.id));
+        const y = scrollY; oblSortView(root); scrollTo(0, y);
+      };
+      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    };
+  });
 }
 
 // ================= INSTALMENT COMPANIES =================

@@ -665,3 +665,9 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .mf input:checked + span { background: var(--pri, #0b5d4f); color: #fff; border-color: var(--pri, #0b5d4f); }
 
 .blocks.lastwide .blk:last-child { grid-column: span 2; }
+
+/* drag-to-reorder: the three-bar handle */
+.sortrow .handle { font-size: 26px; padding: 6px 12px; color: var(--pri, #0b5d4f); cursor: grab; touch-action: none; user-select: none; line-height: 1; }
+.card .ch .handle { font-size: 26px; padding: 4px 10px; color: var(--pri, #0b5d4f); cursor: grab; touch-action: none; user-select: none; }
+.dragging { background: var(--card, #fff); box-shadow: 0 6px 20px rgba(0,0,0,.25); border-radius: 12px; position: relative; z-index: 5; }
+.cogrp { border-bottom: 1px solid var(--line); }
