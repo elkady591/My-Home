@@ -671,3 +671,7 @@ svg.i.pk { fill: currentColor; stroke: none; }
 .card .ch .handle { font-size: 26px; padding: 4px 10px; color: var(--pri, #0b5d4f); cursor: grab; touch-action: none; user-select: none; }
 .dragging { background: var(--card, #fff); box-shadow: 0 6px 20px rgba(0,0,0,.25); border-radius: 12px; position: relative; z-index: 5; }
 .cogrp { border-bottom: 1px solid var(--line); }
+
+/* long-press must never select text or pop the Copy / Select all bar */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }

@@ -251,3 +251,6 @@ async function signOut() {
 
 startTranslation();
 boot();
+
+// long-press on anything but a text box shouldn't open the browser's Copy / Select all menu
+addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input, textarea, [contenteditable="true"]')) e.preventDefault(); });
