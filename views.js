@@ -134,6 +134,7 @@ function showSpendGroups(label, list, trend = '') {
 }
 
 function bindLists(root) {
+  root.querySelectorAll('[data-loan]').forEach((x) => (x.onclick = () => F.loanSheet(D.get(x.dataset.loan))));
   bindTiles(root);
   root.querySelectorAll('[data-txn]').forEach((b) => (b.onclick = () => F.txnSheet(D.get(b.dataset.txn))));
   root.querySelectorAll('[data-task]').forEach((b) => (b.onclick = () => F.taskSheet(D.get(b.dataset.task))));
@@ -708,7 +709,7 @@ export function obligationsView(root) {
 // ================= LOANS (سلف) =================
 function loansCard() {
   const sumBy = (list) => { const m = new Map(); for (const l of list) m.set(l.who, (m.get(l.who) || 0) + (+l.amount || 0)); return m; };
-  const people = (list) => [...list].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 3).map((l) => `<div class="item"><span class="ic">${mark('🤝', 'swap')}</span><span class="grow"><span class="t">${esc(l.who)}</span>${l.note ? `<span class="s">${esc(l.note)}</span>` : ''}</span><span class="amtcol"><span class="num out">${money(l.amount, { dec: 0 })}</span><small class="dt">${esc(fmtDay(l.date))}${l.date.slice(0, 4) !== D.today().slice(0, 4) ? ' ' + l.date.slice(0, 4) : ''}</small></span></div>`).join('');
+  const people = (list) => [...list].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 3).map((l) => `<button type="button" class="item" data-loan="${l.id}"><span class="ic">${mark('🤝', 'swap')}</span><span class="grow"><span class="t">${esc(l.who)}</span>${l.note ? `<span class="s">${esc(l.note)}</span>` : ''}</span><span class="amtcol"><span class="num out">${money(l.amount, { dec: 0 })}</span><small class="dt">${esc(fmtDay(l.date))}${l.date.slice(0, 4) !== D.today().slice(0, 4) ? ' ' + l.date.slice(0, 4) : ''}</small></span></button>`).join('');
   const stats = (total, n, p) => `<div class="hero slim"><div class="mini three"><div><span>الإجمالي</span><b class="num">${money(total, { dec: 0 })}</b></div><div><span>عدد السلف</span><b class="num">${n}</b></div><div><span>أشخاص</span><b class="num">${p}</b></div></div></div>`;
   const lent = D.loans().filter((l) => !l.repaid && l.dir !== 'in'), lm = sumBy(lent);
   const borrowed = D.loans().filter((l) => !l.repaid && l.dir === 'in'), bm = sumBy(borrowed);
