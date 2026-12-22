@@ -7,7 +7,7 @@ import * as L from './lock.js';
 import { startTranslation } from './i18n.js';
 import './theme.js';
 import { VERSION } from './version.js';
-import { txnSheet, taskSheet, loanSheet, obligationSheet, jamiaSheet, jamiaMove, instPlanSheet, instCoSheet } from './forms.js';
+import { txnSheet, taskSheet, loanSheet, obligationSheet, jamiaSheet, jamiaMove, instPlanSheet, instCoSheet, tripSheet, tripExpSheet } from './forms.js';
 import { esc, toast, formData, sheetOpen, closeSheet, chips, ico, chooseSheet } from './ui.js';
 
 const app = document.getElementById('app');
@@ -196,7 +196,7 @@ function renderShell() {
     <a href="#tasks" data-r="tasks"><i>${ico('check')}</i><span>المهام</span></a>
     <a href="#more" data-r="more"><i>${ico('more')}</i><span>المزيد</span></a>
   </nav>`;
-  document.getElementById('fab').onclick = () => { const r = route(); return r === 'tasks' ? taskSheet() : r === 'loans' ? loanSheet() : r === 'obligations' ? addHere() : r === 'jamia' ? jamiaMove(D.get(sessionStorage.getItem('bitna_jamid')), 'pay') : txnSheet(); };
+  document.getElementById('fab').onclick = () => { const r = route(); return r === 'tasks' ? taskSheet() : r === 'loans' ? loanSheet() : r === 'trips' ? tripSheet() : r === 'trip' ? tripExpSheet(D.get(sessionStorage.getItem('bitna_tripid'))) : r === 'obligations' ? addHere() : r === 'jamia' ? jamiaMove(D.get(sessionStorage.getItem('bitna_jamid')), 'pay') : txnSheet(); };
 }
 
 const route = () => location.hash.slice(1) || 'home';
@@ -212,14 +212,14 @@ function render(scrollTop) {
   const views = {
     home: V.home, accounts: V.accounts, txns: V.txnsView, tasks: V.tasksView, more: V.more, report: V.report,
     calendar: V.calendarView,
-    obligations: V.obligationsView, loans: V.loansView, jamia: V.jamiaView, budgets: V.budgets, wish: V.wish, import: A.importView, backup: A.backupView, fixnames: A.fixNamesView, iconpacks: V.iconPacksView,
+    obligations: V.obligationsView, loans: V.loansView, trips: V.tripsView, trip: V.tripView, jamia: V.jamiaView, budgets: V.budgets, wish: V.wish, import: A.importView, backup: A.backupView, fixnames: A.fixNamesView, iconpacks: V.iconPacksView,
     settings: (root) => A.settingsView(root, { onLock: lock, onSignOut: signOut }),
   };
   // don't wipe what is being typed on these pages when data syncs in the background
   if (!scrollTop && view.dataset.r === r && ['wish', 'import', 'settings', 'fixnames'].includes(r)) return;
   (views[r] || V.home)(view);
   view.dataset.r = r;
-  const tab = (r === 'jamia' ? false : ['report', 'calendar', 'loans', 'budgets', 'wish', 'import', 'backup', 'fixnames', 'iconpacks', 'settings'].includes(r)) ? 'more' : (r === 'jamia' ? 'obligations' : r);
+  const tab = (r === 'jamia' ? false : ['report', 'calendar', 'loans', 'trips', 'trip', 'budgets', 'wish', 'import', 'backup', 'fixnames', 'iconpacks', 'settings'].includes(r)) ? 'more' : (r === 'jamia' ? 'obligations' : r);
   document.querySelectorAll('.nav [data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === tab));
   window.scrollTo(0, scrollTop ? 0 : y);
   if (focusName) {

@@ -178,6 +178,33 @@ export const loans = () => all('loan');
 // A jamia (rotating savings club): a monthly instalment, a number of months and the month you collect.
 // Payments and the collection are ordinary movements tagged with jamiaId.
 // Instalment companies (Aman, Valu...) with a credit limit, and the purchases split over months with them.
+// outings / trips: who paid what, who shared each item, who owes whom
+export const trips = () => all('trip').filter((t) => !t.deleted);
+export const tripExps = (id) => all('tripexp').filter((e) => e.tripId === id && !e.deleted);
+export function tripState(trip) {
+  const ms = trip.members || [], exps = tripExps(trip.id);
+  const by = new Map(ms.map((m) => [m.id, { m, paid: 0, share: 0 }]));
+  let total = 0;
+  for (const e of exps) {
+    const amt = +e.amount || 0; total += amt;
+    if (by.has(e.paidBy)) by.get(e.paidBy).paid += amt;
+    const sh = (e.shares || []).filter((id) => by.has(id));
+    for (const id of sh) by.get(id).share += amt / sh.length;
+  }
+  const rows = [...by.values()].map((r) => ({ ...r, net: r.paid - r.share }));
+  // settle with the fewest transfers: the biggest debtor pays the biggest creditor
+  const cred = rows.filter((r) => r.net > 0.5).map((r) => ({ id: r.m.id, v: r.net })).sort((a, b) => b.v - a.v);
+  const debt = rows.filter((r) => r.net < -0.5).map((r) => ({ id: r.m.id, v: -r.net })).sort((a, b) => b.v - a.v);
+  const pays = [];
+  while (cred.length && debt.length) {
+    const c = cred[0], d = debt[0], x = Math.min(c.v, d.v);
+    pays.push({ from: d.id, to: c.id, amount: x });
+    c.v -= x; d.v -= x;
+    if (c.v < 0.5) cred.shift();
+    if (d.v < 0.5) debt.shift();
+  }
+  return { total, rows, pays, exps };
+}
 export const instCos = () => all('instco').filter((c) => !c.deleted);
 export const instPlans = () => all('instplan').filter((p) => !p.deleted);
 export function instState(p) {

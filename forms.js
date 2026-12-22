@@ -1072,3 +1072,71 @@ export function oblFromSheet() {
     s.querySelector('#clr')?.addEventListener('click', () => save(''));
   });
 }
+
+// ================= OUTINGS / TRIPS (bill split) =================
+export function tripSheet(t = {}) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
+  const others = (t.members || []).filter((m) => m.id !== 'me').map((m) => m.name).join('\n');
+  openSheet(`
+  <form id="tr">
+    <h3>${t.id ? '✏️ تعديل الخروجة' : '🏖️ خروجة أو رحلة جديدة'}</h3>
+    <div class="field"><label>الاسم</label><input name="name" value="${esc(t.name || '')}" placeholder="رحلة الساحل، عشا الشلة..." ${t.id ? '' : 'autofocus'}></div>
+    <div class="field"><label>👥 مين معاك؟ <small class="muted">(اسم في كل سطر، وأنت موجود تلقائي)</small></label><textarea name="members" rows="4" placeholder="محمد&#10;سارة">${esc(others)}</textarea></div>
+    <div class="row gap"><button class="btn pri grow">حفظ ✅</button>${t.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
+  </form>`, (s) => {
+    const f = s.querySelector('#tr');
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const d = formData(f);
+      if (!d.name) { toast('اكتب اسم الخروجة'); return; }
+      const names = [...new Set(String(d.members || '').split(/\n|،|,/).map((x) => x.trim()).filter(Boolean))];
+      const old = (t.members || []).filter((m) => m.id !== 'me');
+      let n = Date.now();
+      const members = [{ id: 'me', name: 'أنت' }, ...names.map((nm) => old.find((m) => m.name === nm) || { id: 'm' + (n++).toString(36), name: nm })];
+      const saved = await D.put({ ...t, type: 'trip', name: d.name, members, date: t.date || D.today(), settled: t.settled || {} });
+      closeSheet(); toast('اتحفظت ✓');
+      if (!t.id && saved?.id) { sessionStorage.setItem('bitna_tripid', saved.id); location.hash = 'trip'; }
+    };
+    s.querySelector('#del')?.addEventListener('click', async () => {
+      if (!(await confirmSheet('تمسح الخروجة دي بكل مصاريفها؟', 'امسح'))) return;
+      D.tripExps(t.id).forEach((x) => D.remove(x.id)); D.remove(t.id); closeSheet(); location.hash = 'trips'; toast('اتمسحت');
+    });
+  });
+}
+
+export function tripExpSheet(trip, e = {}) {
+  if (D.isLimited()) { toast('للقراءة بس 👀'); return; }
+  const ms = trip.members || [];
+  e = { paidBy: 'me', shares: ms.map((m) => m.id), date: D.today(), ...e };
+  openSheet(`
+  <form id="te">
+    <h3>${e.id ? '✏️ تعديل المصروف' : '🧾 مصروف جديد في الخروجة'}</h3>
+    <div class="field"><label>📝 إيه ده؟</label><input name="name" value="${esc(e.name || '')}" placeholder="عشا، بنزين، فندق..." ${e.id ? '' : 'autofocus'}></div>
+    <div class="field"><label>💰 المبلغ</label><div class="amount sm"><input name="amount" inputmode="decimal" value="${e.amount ?? ''}"><span>${CUR}</span></div></div>
+    <div class="field"><label>💳 مين اللي دفع؟</label><div class="chips seg">${ms.map((m) => `<label class="chip"><input type="radio" name="paidBy" value="${esc(m.id)}" ${m.id === e.paidBy ? 'checked' : ''}><span>${m.id === 'me' ? '🙋' : '👤'} ${esc(m.name)}</span></label>`).join('')}</div></div>
+    <div class="field"><label>👥 مين اشترك في البند ده؟</label><div class="chips">${ms.map((m) => `<label class="chip"><input type="checkbox" name="sh" value="${esc(m.id)}" ${e.shares.includes(m.id) ? 'checked' : ''}><span>${m.id === 'me' ? '🙋' : '👤'} ${esc(m.name)}</span></label>`).join('')}</div></div>
+    <p class="muted small" id="tehint"></p>
+    <div class="field"><label>التاريخ</label><input type="date" name="date" value="${e.date}"></div>
+    <div class="row gap"><button class="btn pri grow">حفظ ✅</button>${e.id ? '<button type="button" class="btn danger" id="del">مسح</button>' : ''}</div>
+  </form>`, (s) => {
+    const f = s.querySelector('#te');
+    const hint = () => {
+      const n = f.querySelectorAll('[name=sh]:checked').length, a = num(f.amount.value);
+      s.querySelector('#tehint').textContent = n && a > 0 ? `⚖️ بالتساوي: ${money(a / n, { dec: 0 })} لكل واحد من ${n}` : '';
+    };
+    f.addEventListener('input', hint); f.addEventListener('change', hint); hint();
+    f.onsubmit = (ev) => {
+      ev.preventDefault();
+      const d = formData(f), amount = num(d.amount);
+      const shares = [...f.querySelectorAll('[name=sh]:checked')].map((x) => x.value);
+      if (!d.name || !(amount > 0)) { toast('اكتب الاسم والمبلغ'); return; }
+      if (!shares.length) { toast('اختار حد واحد على الأقل يشترك'); return; }
+      D.put({ ...e, type: 'tripexp', tripId: trip.id, name: d.name, amount, paidBy: d.paidBy || 'me', shares, date: d.date || D.today() });
+      closeSheet(); toast('اتحفظ ✓');
+    };
+    s.querySelector('#del')?.addEventListener('click', async () => {
+      if (!(await confirmSheet('تمسح المصروف ده؟', 'امسح'))) return;
+      D.remove(e.id); closeSheet(); toast('اتمسح');
+    });
+  });
+}

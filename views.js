@@ -491,6 +491,7 @@ export function more(root) {
     ['#report', 'chart', 'التقارير', 'صرفتوا إيه وفين في أي فترة'],
     ['#obligations', 'repeat', 'الالتزامات', 'إيجار، أقساط، جمعيات'],
     ['#loans', 'swap', 'السلف', 'اللي سلّفته واللي استلفته'],
+    ['#trips', 'bag', 'الخروجات والرحلات', 'قسّم الفاتورة: مين دفع ومين يدي لمين'],
     ['#budgets', 'target', 'البنود والميزانيات', 'حد لكل بند في الشهر'],
     ['#wish', 'bag', 'عايز أشتري', 'تساوي كام يوم من مصروفكم؟'],
     ['#import', 'file', 'تصدير واستيراد CSV', 'ملف Excel، أو هات بياناتك من AndroMoney'],
@@ -1067,4 +1068,41 @@ export async function iconPacksView(root) {
   ${metas.map((m, i) => (packs[i] ? card(m.id, m.name, m.desc, (k) => packSvg(packs[i], k)) : '')).join('')}
   <p class="muted small center" dir="ltr">Icons via Iconify: Lucide, Phosphor, Material Symbols, Fluent, Noto, Icon Park · Font Awesome Free, Twemoji, EmojiOne (CC BY)</p>`;
   root.querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => { if (b.dataset.pack !== iconPack) setIconPack(b.dataset.pack); }));
+}
+
+// ================= OUTINGS / TRIPS (bill split) =================
+export function tripsView(root) {
+  const list = [...D.trips()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const card = (t) => {
+    const s = D.tripState(t), me = s.rows.find((r) => r.m.id === 'me');
+    const net = me ? Math.round(me.net) : 0;
+    return `<button class="item" data-trip="${t.id}"><span class="ic">🏖️</span><span class="grow"><span class="t">${esc(t.name)}</span><span class="s">${(t.members || []).length} أشخاص · ${money(s.total, { dec: 0 })}</span></span><span class="amtcol"><span class="num ${net < 0 ? 'out' : 'in'}">${net === 0 ? '—' : money(Math.abs(net), { dec: 0 })}</span><small class="dt">${net < 0 ? 'عليك' : net > 0 ? 'ليك' : ''}</small></span></button>`;
+  };
+  root.innerHTML = `${top('الخروجات والرحلات 🏖️', { back: true })}
+  <section class="card"><div class="ch"><h2>🧾 قسّم الفاتورة</h2><button class="btn sm pri" id="tradd">+ خروجة</button></div>
+  ${list.map(card).join('') || '<p class="empty">مفيش خروجات لسه. دوس + خروجة وابدأ تقسّم مع صحابك 🧳</p>'}</section>`;
+  root.querySelector('#tradd').onclick = () => F.tripSheet();
+  root.querySelectorAll('[data-trip]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_tripid', b.dataset.trip); location.hash = 'trip'; }));
+}
+
+export function tripView(root) {
+  const t = D.get(sessionStorage.getItem('bitna_tripid'));
+  if (!t || t.type !== 'trip' || t.deleted) { location.hash = 'trips'; return; }
+  const s = D.tripState(t), nm = (id) => esc((t.members || []).find((m) => m.id === id)?.name || '—');
+  const me = s.rows.find((r) => r.m.id === 'me') || { paid: 0, share: 0 };
+  const exps = [...s.exps].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const who = (e) => { const n = (e.shares || []).length; return n === (t.members || []).length ? `الكل (${n})` : (e.shares || []).map((id) => nm(id)).join(' و '); };
+  const settled = t.settled || {};
+  root.innerHTML = `${top(`🏖️ ${esc(t.name)}`, { back: '#trips', actions: '<button class="ib wide" id="tredit"><b>✏️ تعديل</b></button>' })}
+  <section class="hero slim"><div class="mini three"><div><span>إجمالي</span><b class="num">${money(s.total, { dec: 0 })}</b></div><div><span>نصيبك</span><b class="num">${money(me.share, { dec: 0 })}</b></div><div><span>دفعت</span><b class="num">${money(me.paid, { dec: 0 })}</b></div></div></section>
+  <section class="card"><div class="ch"><h2>🧾 المصاريف</h2><button class="btn sm pri" id="teadd">+ مصروف</button></div>
+    ${exps.map((e) => `<button class="item" data-te="${e.id}"><span class="ic">🧾</span><span class="grow"><span class="t">${esc(e.name)}</span><span class="s">دفع: ${nm(e.paidBy)} · ${who(e)}</span></span><b class="num">${money(e.amount, { dec: 0 })}</b></button>`).join('') || '<p class="empty">ضيف أول مصروف 🍽️</p>'}</section>
+  ${exps.length ? `<section class="card"><div class="ch"><h2>📊 الحساب</h2></div>
+    ${s.rows.map((r) => `<div class="item"><span class="ic">${r.m.id === 'me' ? '🙋' : '👤'}</span><span class="grow"><span class="t">${esc(r.m.name)}</span><span class="s">دفع ${money(r.paid, { dec: 0 })} · نصيبه ${money(r.share, { dec: 0 })}</span></span><b class="num ${r.net < -0.5 ? 'out' : r.net > 0.5 ? 'in' : ''}">${Math.abs(r.net) < 0.5 ? '✔' : (r.net > 0 ? '+' : '-') + money(Math.abs(r.net), { dec: 0 })}</b></div>`).join('')}</section>
+  <section class="card"><div class="ch"><h2>🏁 التسوية</h2><small class="muted">أقل عدد تحويلات</small></div>
+    ${s.pays.map((p) => { const k = p.from + '|' + p.to, ok = !!settled[k]; return `<div class="item sch ${ok ? 'ok' : ''}"><span class="ic">${ok ? '✅' : '💸'}</span><span class="grow"><span class="t">${nm(p.from)} ← ${nm(p.to)}</span><span class="s">${ok ? 'اتسدّد' : 'لسه'}</span></span><b class="num ${ok ? 'in' : 'out'}">${money(p.amount, { dec: 0 })}</b><button class="btn sm" data-settle="${k}">${ok ? '↩️' : '✅ اتسدّد'}</button></div>`; }).join('') || '<p class="empty">✔ الكل متساوي</p>'}</section>` : ''}`;
+  root.querySelector('#tredit').onclick = () => F.tripSheet(t);
+  root.querySelector('#teadd').onclick = () => F.tripExpSheet(t);
+  root.querySelectorAll('[data-te]').forEach((b) => (b.onclick = () => F.tripExpSheet(t, D.get(b.dataset.te))));
+  root.querySelectorAll('[data-settle]').forEach((b) => (b.onclick = () => { const k = b.dataset.settle, m = { ...(t.settled || {}) }; if (m[k]) delete m[k]; else m[k] = true; D.put({ ...t, settled: m }); }));
 }
