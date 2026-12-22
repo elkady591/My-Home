@@ -675,3 +675,22 @@ svg.i.pk { fill: currentColor; stroke: none; }
 /* long-press must never select text or pop the Copy / Select all bar */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+/* trips (bill split) */
+.tav { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-style: normal; font-weight: 800; font-size: 13px; vertical-align: middle; margin-inline-end: 4px; border: 2px solid #fff; }
+.tav.big { width: 46px; height: 46px; font-size: 20px; margin: 0; }
+.tcard { display: grid; gap: 8px; width: 100%; text-align: right; border: 0; border-radius: 22px; padding: 16px; margin-bottom: 12px; color: #fff; font: inherit; cursor: pointer; box-shadow: 0 6px 18px #0003; position: relative; }
+.tcard .temo { position: absolute; left: 14px; top: 10px; font-size: 38px; opacity: .95; }
+.tcard .tname { font-size: 20px; }
+.tcard .tmem { display: flex; align-items: center; }
+.tcard .tmem small { margin-inline-start: 6px; opacity: .9; }
+.tcard .tfoot { display: flex; justify-content: space-between; align-items: end; }
+.tcard .tfoot small { display: block; opacity: .85; font-size: 12px; } .tcard .tfoot b { font-size: 22px; }
+.tchip { display: inline-block; padding: 5px 11px; border-radius: 999px; font-weight: 800; font-size: 13px; background: #fff; }
+.tchip.up { color: #0a7d2c; } .tchip.down { color: #d9523c; } .tchip.eq { color: #667; }
+.hero.tbig { text-align: center; } .hero.tbig > small { opacity: .9; font-size: 14px; } .hero.tbig > b { display: block; font-size: 44px; margin: 2px 0 10px; }
+.tpeople { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 12px; }
+.tpeople > div { display: grid; justify-items: center; gap: 4px; min-width: 96px; background: var(--card, #fff); border-radius: 18px; padding: 10px 8px; box-shadow: 0 1px 4px #0001; }
+.tpay { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.tpay .who { display: flex; align-items: center; gap: 2px; } .tpay .arrow { color: var(--muted); } .tpay .amt { margin-inline-start: auto; color: #d9523c; font-size: 17px; }
+.tpay.ok { opacity: .6; } .tpay.ok .amt { color: #0a7d2c; text-decoration: line-through; }

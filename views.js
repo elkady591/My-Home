@@ -1072,16 +1072,26 @@ export async function iconPacksView(root) {
 }
 
 // ================= OUTINGS / TRIPS (bill split) =================
+const AV = ['#0b5d4f', '#e2643c', '#2d7fd3', '#b4547a', '#f2a93b', '#7b5ea7', '#14a38b'];
+const avColor = (id) => AV[[...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % AV.length];
+const avatar = (m, big = false) => `<i class="tav${big ? ' big' : ''}" style="background:${m.id === 'me' ? '#0b5d4f' : avColor(m.id)}">${esc([...(m.name || '?')][0])}</i>`;
+const TRIP_EMO = [[/عشا|غدا|فطار|اكل|أكل|مطعم|كافيه|قهو|بيتزا|برجر/, '🍽️'], [/بنزين|وقود|سولار/, '⛽'], [/فندق|شاليه|اوتيل|أوتيل|سكن|حجز/, '🏨'], [/اوبر|أوبر|تاكسي|مواصلات|طريق|تذكر|قطر|طيران/, '🚕'], [/سوبر|ماركت|مشتريات|بقال/, '🛒'], [/تذاكر|سينما|ملاهي|دخول|رحلة|غوص/, '🎟️'], [/هدي|هدايا/, '🎁']];
+const tripEmoji = (name) => (TRIP_EMO.find(([re]) => re.test(name || '')) || [0, '🧾'])[1];
+const netChip = (n) => { const r = Math.round(n); return r === 0 ? '<span class="tchip eq">✔ متساوي</span>' : r > 0 ? `<span class="tchip up">ليك ${money(r, { dec: 0 })}</span>` : `<span class="tchip down">عليك ${money(-r, { dec: 0 })}</span>`; };
+
 export function tripsView(root) {
   const list = [...D.trips()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const card = (t) => {
     const s = D.tripState(t), me = s.rows.find((r) => r.m.id === 'me');
-    const net = me ? Math.round(me.net) : 0;
-    return `<button class="item" data-trip="${t.id}"><span class="ic">🏖️</span><span class="grow"><span class="t">${esc(t.name)}</span><span class="s">${(t.members || []).length} أشخاص · ${money(s.total, { dec: 0 })}</span></span><span class="amtcol"><span class="num ${net < 0 ? 'out' : 'in'}">${net === 0 ? '—' : money(Math.abs(net), { dec: 0 })}</span><small class="dt">${net < 0 ? 'عليك' : net > 0 ? 'ليك' : ''}</small></span></button>`;
+    const [c1, c2] = [avColor(t.id), avColor(t.id + 'x')];
+    return `<button class="tcard" data-trip="${t.id}" style="background:linear-gradient(135deg,${c1},${c2})">
+      <span class="temo">🏖️</span><b class="tname">${esc(t.name)}</b>
+      <span class="tmem">${(t.members || []).slice(0, 5).map((m) => avatar(m)).join('')}<small>${(t.members || []).length} أشخاص</small></span>
+      <span class="tfoot"><span><small>إجمالي</small><b class="num">${money(s.total, { dec: 0 })}</b></span>${netChip(me ? me.net : 0)}</span></button>`;
   };
   root.innerHTML = `${top('الخروجات والرحلات 🏖️', { back: true })}
-  <section class="card"><div class="ch"><h2>🧾 قسّم الفاتورة</h2><button class="btn sm pri" id="tradd">+ خروجة</button></div>
-  ${list.map(card).join('') || '<p class="empty">مفيش خروجات لسه. دوس + خروجة وابدأ تقسّم مع صحابك 🧳</p>'}</section>`;
+  ${list.map(card).join('') || '<section class="card"><p class="empty">مفيش خروجات لسه 🧳<br>دوس + وابدأ تقسّم مع صحابك</p></section>'}
+  <button class="btn pri full" id="tradd">➕ خروجة جديدة</button>`;
   root.querySelector('#tradd').onclick = () => F.tripSheet();
   root.querySelectorAll('[data-trip]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('bitna_tripid', b.dataset.trip); location.hash = 'trip'; }));
 }
@@ -1089,19 +1099,21 @@ export function tripsView(root) {
 export function tripView(root) {
   const t = D.get(sessionStorage.getItem('bitna_tripid'));
   if (!t || t.type !== 'trip' || t.deleted) { location.hash = 'trips'; return; }
-  const s = D.tripState(t), nm = (id) => esc((t.members || []).find((m) => m.id === id)?.name || '—');
-  const me = s.rows.find((r) => r.m.id === 'me') || { paid: 0, share: 0 };
+  const s = D.tripState(t), mem = (id) => (t.members || []).find((m) => m.id === id) || { id, name: '—' };
+  const me = s.rows.find((r) => r.m.id === 'me') || { paid: 0, share: 0, net: 0 };
   const exps = [...s.exps].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const who = (e) => { const n = (e.shares || []).length; return n === (t.members || []).length ? `الكل (${n})` : (e.shares || []).map((id) => nm(id)).join(' و '); };
-  const settled = t.settled || {};
+  const who = (e) => { const n = (e.shares || []).length; return n === (t.members || []).length ? `على الكل (${n})` : 'على ' + (e.shares || []).map((id) => esc(mem(id).name)).join(' و '); };
+  const settled = t.settled || {}, doneN = s.pays.filter((p) => settled[p.from + '|' + p.to]).length;
+  const net = Math.round(me.net);
   root.innerHTML = `${top(`🏖️ ${esc(t.name)}`, { back: '#trips', actions: '<button class="ib wide" id="tredit"><b>✏️ تعديل</b></button>' })}
-  <section class="hero slim"><div class="mini three"><div><span>إجمالي</span><b class="num">${money(s.total, { dec: 0 })}</b></div><div><span>نصيبك</span><b class="num">${money(me.share, { dec: 0 })}</b></div><div><span>دفعت</span><b class="num">${money(me.paid, { dec: 0 })}</b></div></div></section>
+  <section class="hero tbig"><small>${net === 0 ? 'إنت متساوي مع الكل' : net > 0 ? '🤝 هيرجعلك' : '💸 عليك تدفع'}</small><b class="num">${net === 0 ? '✔' : money(Math.abs(net), { dec: 0 })}</b>
+    <div class="mini three"><div><span>إجمالي الخروجة</span><b class="num">${money(s.total, { dec: 0 })}</b></div><div><span>نصيبك</span><b class="num">${money(me.share, { dec: 0 })}</b></div><div><span>دفعت</span><b class="num">${money(me.paid, { dec: 0 })}</b></div></div></section>
+  ${exps.length ? `<div class="tpeople">${s.rows.map((r) => `<div>${avatar(r.m, true)}<b>${esc(r.m.name)}</b>${netChip(r.net)}</div>`).join('')}</div>` : ''}
   <section class="card"><div class="ch"><h2>🧾 المصاريف</h2><button class="btn sm pri" id="teadd">+ مصروف</button></div>
-    ${exps.map((e) => `<button class="item" data-te="${e.id}"><span class="ic">🧾</span><span class="grow"><span class="t">${esc(e.name)}</span><span class="s">دفع: ${nm(e.paidBy)} · ${who(e)}</span></span><b class="num">${money(e.amount, { dec: 0 })}</b></button>`).join('') || '<p class="empty">ضيف أول مصروف 🍽️</p>'}</section>
-  ${exps.length ? `<section class="card"><div class="ch"><h2>📊 الحساب</h2></div>
-    ${s.rows.map((r) => `<div class="item"><span class="ic">${r.m.id === 'me' ? '🙋' : '👤'}</span><span class="grow"><span class="t">${esc(r.m.name)}</span><span class="s">دفع ${money(r.paid, { dec: 0 })} · نصيبه ${money(r.share, { dec: 0 })}</span></span><b class="num ${r.net < -0.5 ? 'out' : r.net > 0.5 ? 'in' : ''}">${Math.abs(r.net) < 0.5 ? '✔' : (r.net > 0 ? '+' : '-') + money(Math.abs(r.net), { dec: 0 })}</b></div>`).join('')}</section>
-  <section class="card"><div class="ch"><h2>🏁 التسوية</h2><small class="muted">أقل عدد تحويلات</small></div>
-    ${s.pays.map((p) => { const k = p.from + '|' + p.to, ok = !!settled[k]; return `<div class="item sch ${ok ? 'ok' : ''}"><span class="ic">${ok ? '✅' : '💸'}</span><span class="grow"><span class="t">${nm(p.from)} ← ${nm(p.to)}</span><span class="s">${ok ? 'اتسدّد' : 'لسه'}</span></span><b class="num ${ok ? 'in' : 'out'}">${money(p.amount, { dec: 0 })}</b><button class="btn sm" data-settle="${k}">${ok ? '↩️' : '✅ اتسدّد'}</button></div>`; }).join('') || '<p class="empty">✔ الكل متساوي</p>'}</section>` : ''}`;
+    ${exps.map((e) => `<button class="item" data-te="${e.id}"><span class="ic">${tripEmoji(e.name)}</span><span class="grow"><span class="t">${esc(e.name)}</span><span class="s">${avatar(mem(e.paidBy))} دفع ${esc(mem(e.paidBy).name)} · ${who(e)}</span></span><b class="num">${money(e.amount, { dec: 0 })}</b></button>`).join('') || '<p class="empty">ضيف أول مصروف 🍽️</p>'}</section>
+  ${exps.length ? `<section class="card"><div class="ch"><h2>🏁 التسوية</h2><small class="muted">${s.pays.length ? `${doneN} من ${s.pays.length} اتسدّدوا` : 'أقل عدد تحويلات'}</small></div>
+    ${s.pays.length ? `<div class="jbar"><i style="width:${(doneN / s.pays.length) * 100}%"></i></div>` : ''}
+    ${s.pays.map((p) => { const k = p.from + '|' + p.to, ok = !!settled[k]; return `<div class="tpay ${ok ? 'ok' : ''}"><span class="who">${avatar(mem(p.from))}<b>${esc(mem(p.from).name)}</b></span><span class="arrow">➜</span><span class="who">${avatar(mem(p.to))}<b>${esc(mem(p.to).name)}</b></span><b class="num amt">${money(p.amount, { dec: 0 })}</b><button class="btn sm ${ok ? '' : 'pri'}" data-settle="${k}">${ok ? '↩️' : '✅'}</button></div>`; }).join('') || '<p class="empty">✔ الكل متساوي</p>'}</section>` : ''}`;
   root.querySelector('#tredit').onclick = () => F.tripSheet(t);
   root.querySelector('#teadd').onclick = () => F.tripExpSheet(t);
   root.querySelectorAll('[data-te]').forEach((b) => (b.onclick = () => F.tripExpSheet(t, D.get(b.dataset.te))));
