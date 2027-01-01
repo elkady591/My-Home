@@ -1,7 +1,7 @@
 import { word } from './i18n.js';
 import { glyph, tone, mark, iconPack, loadPackExtra, xSvg } from './theme.js';
 import * as D from './store.js';
-import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, chooseSheet, formData, chips, accIcon, ico, keyFeedback, groupDigits } from './ui.js';
+import { esc, money, CUR, toast, openSheet, closeSheet, confirmSheet, chooseSheet, formData, chips, accIcon, ico, keyFeedback, groupDigits, sheetHooks } from './ui.js';
 
 export function num(v) {
   const s = String(v ?? '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.').replace(/[,،\s]/g, '');
@@ -33,6 +33,57 @@ export function calc(expr) {
   while (ops.length) apply();
   return nums.length ? Math.round(nums[0] * 100) / 100 : NaN;
 }
+
+// Every money field in every sheet uses the same small floating keypad as the transaction sheet
+sheetHooks.push((s) => {
+  const inputs = [...s.querySelectorAll('.amount input[inputmode=decimal]')].filter((i) => !s.querySelector('#tx') && !String(i.value).startsWith('-'));
+  if (!inputs.length) return;
+  const pad = document.createElement('div');
+  pad.className = 'keypad'; pad.hidden = true;
+  pad.innerHTML = `<div class="kphandle">⠿ اسحب الأرقام</div><div class="kpexpr"></div>${KEYS.map((k) => `<button type="button" data-k="${k}" class="${k === 'AC' ? 'ac' : k === 'DEL' ? 'del' : k === 'OK' ? 'ok' : k === '0' ? 'zero' : /[÷×+\-]/.test(k) ? 'op' : ''}">${k}</button>`).join('')}`;
+  s.appendChild(pad);
+  const ex = pad.querySelector('.kpexpr');
+  let cur = null, expr = '', fresh = false;
+  const sync = () => {
+    const v = calc(expr);
+    cur.value = expr === '' ? '' : isFinite(v) ? String(v) : cur.value;
+    ex.textContent = /[÷×+\-]/.test(expr) ? expr + (isFinite(v) ? ' = ' + v : '') : '';
+    cur.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const clampPos = (x, y) => [Math.max(4, Math.min(innerWidth - pad.offsetWidth - 4, x)), Math.max(4, Math.min(innerHeight - pad.offsetHeight - 4, y))];
+  const place = (x, y) => { [x, y] = clampPos(x, y); pad.style.left = x + 'px'; pad.style.top = y + 'px'; };
+  const placeSaved = () => {
+    if (pad.hidden) return;
+    let p = null; try { p = JSON.parse(localStorage.getItem('bitna_padpos')); } catch {}
+    place(p ? p.x : (innerWidth - pad.offsetWidth) / 2, p ? p.y : Math.min(300, innerHeight - pad.offsetHeight - 90));
+  };
+  new MutationObserver(placeSaved).observe(pad, { attributes: true, attributeFilter: ['hidden'] });
+  const hd = pad.querySelector('.kphandle'); let drag = null;
+  hd.onpointerdown = (e) => { const r = pad.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; hd.setPointerCapture(e.pointerId); e.preventDefault(); };
+  hd.onpointermove = (e) => { if (drag) place(e.clientX - drag.dx, e.clientY - drag.dy); };
+  hd.onpointerup = hd.onpointercancel = () => { if (!drag) return; drag = null; try { localStorage.setItem('bitna_padpos', JSON.stringify({ x: parseFloat(pad.style.left), y: parseFloat(pad.style.top) })); } catch {} };
+  for (const i of inputs) {
+    i.setAttribute('inputmode', 'none'); i.readOnly = true; i.removeAttribute('autofocus');
+    i.addEventListener('click', () => {
+      if (cur === i && !pad.hidden) { pad.hidden = true; return; }
+      cur = i; expr = String(i.value || ''); fresh = expr !== ''; ex.textContent = ''; pad.hidden = false;
+    });
+  }
+  pad.onclick = (e) => {
+    const k = e.target.dataset?.k;
+    if (!k || !cur) return;
+    keyFeedback(k);
+    if (k === 'AC') expr = '';
+    else if (k === 'DEL') expr = fresh ? '' : expr.slice(0, -1);
+    else if (k === 'OK') { const v = calc(expr); expr = isFinite(v) ? String(v) : ''; sync(); pad.hidden = true; fresh = false; return; }
+    else if (/[÷×+\-]/.test(k)) { if (expr) expr = /[÷×+\-]$/.test(expr) ? expr.slice(0, -1) + k : expr + k; }
+    else { if (fresh) expr = ''; if (k !== '.' || !/\.\d*$/.test(expr)) expr += k; }
+    fresh = false;
+    sync();
+  };
+  const onBack = (e) => { if (!s.isConnected) { window.removeEventListener('sheetback', onBack); return; } if (!pad.hidden) { pad.hidden = true; e.detail.handled = true; } };
+  window.addEventListener('sheetback', onBack);
+});
 
 // Two columns: main categories on one side, the chosen one's sub-categories on the other.
 function catGroups(kind) {

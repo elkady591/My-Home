@@ -727,3 +727,7 @@ body.solo .ptag { display: none; }
 .nextday { margin: 10px 0 6px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.18); font-weight: 700; font-size: 14px; line-height: 1.6; }
 .nextday b { font-size: 18px; }
 .nextday small { font-weight: 500; opacity: .85; }
+
+.kpexpr { grid-column: 1 / -1; text-align: center; direction: ltr; font-size: 13px; color: var(--muted); min-height: 0; }
+.kpexpr:empty { display: none; }
+.amount input[readonly] { cursor: pointer; }

@@ -51,6 +51,7 @@ export function groupDigits(inp) {
 }
 export const groupAll = (root) => root.querySelectorAll('input[inputmode="decimal"]').forEach(groupDigits);
 
+export const sheetHooks = [];
 export function openSheet(html, mount) {
   const root = document.getElementById('sheet-root');
   if (!history.state?.sheet) history.pushState({ sheet: 1 }, '');
@@ -61,6 +62,7 @@ export function openSheet(html, mount) {
   root.querySelectorAll('[data-close]').forEach((b) => (b.onclick = closeSheet));
   sheetClose = mount?.(root.querySelector('.sheet')) || null;
   groupAll(root);
+  for (const h of sheetHooks) h(root.querySelector('.sheet'));
   const first = root.querySelector('[autofocus]');
   if (first) setTimeout(() => first.focus(), 60);
 }
