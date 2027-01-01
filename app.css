@@ -694,3 +694,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .tpay { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
 .tpay .who { display: flex; align-items: center; gap: 2px; } .tpay .arrow { color: var(--muted); } .tpay .amt { margin-inline-start: auto; color: #d9523c; font-size: 17px; }
 .tpay.ok { opacity: .6; } .tpay.ok .amt { color: #0a7d2c; text-decoration: line-through; }
+
+/* one-person mode: hide every "who" picker */
+.field:has(.solop), .frow:has(.solop) { display: none; }
+body.solo .ptag { display: none; }

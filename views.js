@@ -8,7 +8,7 @@ import { glyph, glyphFor, tone, mark, badge, homeBlock, reportBlock, theme, icon
 const catOf = (id) => D.get(id);
 const catLabel = (id) => { const c = catOf(id); return c ? `${glyph(c)} ${esc(D.catName(c))}` : `${mark('📦', 'box')} من غير تصنيف`; };
 const accName = (id) => esc(D.get(id)?.name || '—');
-const pTag = (id) => `<span class="ptag pc-${esc(id)}">${esc(D.personName(id))}</span>`;
+const pTag = (id) => (D.solo() ? '' : `<span class="ptag pc-${esc(id)}">${esc(D.personName(id))}</span>`);
 const amt = (n, cls = '') => `<b class="num ${cls}">${money(n)}</b>`;
 
 function top(title, { back = false, actions = '' } = {}) {
@@ -156,7 +156,7 @@ export function home(root) {
   const budgets = Object.fromEntries(D.categories('expense').filter((x) => x.budget).map((x) => [x.id, x.budget]));
   const accs = D.accounts().filter((a) => !a.archived && !a.excluded);
   const owners = [...D.people().map((p) => p.id), 'shared'];
-  const perOwner = owners.map((o) => {
+  const perOwner = D.solo() ? (() => { const l = accs.filter((a) => a.kind !== 'credit'); return l.length ? [{ o: 'solo', v: D.sum(l.map(D.balance)), n: l.length }] : []; })() : owners.map((o) => {
     const l = accs.filter((a) => a.owner === o && a.kind !== 'credit');
     return { o, v: D.sum(l.map(D.balance)), n: l.length };
   }).filter((x) => x.n);
@@ -172,7 +172,7 @@ export function home(root) {
   <p class="muted sub">${fmtFull(new Date())}</p>
   ${mb?.level ? `<a class="budwarn l${mb.level}" href="#budgets">${mb.level === 2 ? `عدّيتوا ميزانية الشهر بـ ${money(-mb.left, { dec: 0 })} ${CUR}` : `قربتوا من ميزانية الشهر: باقي ${money(mb.left, { dec: 0 })} ${CUR}`}</a>` : ''}
   <section class="hero">
-    <div class="whotabs">${whoOptions().map((o) => `<button data-who="${o.value}" class="${o.value === who ? 'on' : ''}">${esc(o.label)}</button>`).join('')}</div>
+    ${D.solo() ? '' : `<div class="whotabs">${whoOptions().map((o) => `<button data-who="${o.value}" class="${o.value === who ? 'on' : ''}">${esc(o.label)}</button>`).join('')}</div>`}
     ${si.hasAccounts ? `
     <div class="hl">${who === 'all' ? 'تقدروا تصرفوا النهارده' : who === 'shared' ? 'من الفلوس المشتركة تقدروا تصرفوا' : who === D.S.me ? 'تقدر تصرف النهارده' : `${esc(D.personName(who))} تقدر تصرف النهارده`}</div>
     <div class="big num ${si.left < 0 ? 'neg' : ''}">${money(si.left, { dec: 0 })} <small>${CUR}</small></div>
@@ -186,7 +186,7 @@ export function home(root) {
   </section>
   ${homeBlock(cyc)}
 
-  ${perOwner.length || owed ? `<section class="owners">${perOwner.map((x) => `<a href="#accounts" class="own pc-${x.o}"><span>${x.o === 'shared' ? 'مشترك' : 'مع ' + esc(D.personName(x.o))}</span><b class="num">${money(x.v, { dec: 0 })}</b></a>`).join('')}${owed > 0 ? `<a href="#accounts" class="own credit"><span>كريدت مستحق</span><b class="num">${money(owed, { dec: 0 })}</b></a>` : ''}</section>` : ''}
+  ${perOwner.length || owed ? `<section class="owners">${perOwner.map((x) => `<a href="#accounts" class="own pc-${x.o}"><span>${x.o === 'solo' ? 'فلوسي 💰' : x.o === 'shared' ? 'مشترك' : 'مع ' + esc(D.personName(x.o))}</span><b class="num">${money(x.v, { dec: 0 })}</b></a>`).join('')}${owed > 0 ? `<a href="#accounts" class="own credit"><span>كريدت مستحق</span><b class="num">${money(owed, { dec: 0 })}</b></a>` : ''}</section>` : ''}
 
   ${siAll.pending.length ? `<section class="card"><div class="ch"><h2>التزامات الدورة دي</h2><a href="#obligations">الكل</a></div>
     ${siAll.pending.slice(0, 4).map((p) => `<div class="item"><span class="ic">${mark('📅', 'calendar')}</span><span class="grow"><span class="t">${esc(p.o.name)}</span><span class="s ${p.date < D.today() ? 'bad' : ''}">${fmtDay(p.date)}${p.date < D.today() ? ' · متأخر' : ''}</span></span><span class="num">${money(p.amount, { dec: 0 })}</span><button class="btn sm" data-pay="${p.o.id}|${p.date}">ادفع</button></div>`).join('')}
@@ -223,6 +223,7 @@ function whoOptions() {
   return opts;
 }
 export function spendWho() {
+  if (D.solo()) return 'all';
   const w = localStorage.getItem('bitna_who') || D.S.me;
   return whoOptions().some((o) => o.value === w) ? w : D.S.me;
 }
@@ -235,7 +236,7 @@ export function accounts(root) {
   // each person has their own total; shared accounts are listed separately
   const tabs = [...D.people().map((p) => ({ id: p.id, name: p.name })), { id: 'shared', name: 'المشترك' }, { id: 'all', name: 'الكل' }];
   const saved = sessionStorage.getItem('bitna_accwho');
-  const who = tabs.some((x) => x.id === saved) ? saved : D.S.me;
+  const who = D.solo() ? 'all' : tabs.some((x) => x.id === saved) ? saved : D.S.me;
   const ownerOf = (a) => a.owner || 'shared';
   const personal = who !== 'all' && who !== 'shared';
   const mine = accs.filter((a) => who === 'all' || ownerOf(a) === who);
@@ -250,12 +251,12 @@ export function accounts(root) {
   const amount = (v) => `<span dir="ltr">${money(v, { dec: 0 })}</span> ${CUR}`;
   const row = (a) => {
     const b = D.balance(a);
-    const who = a.owner === 'shared' || !a.owner ? 'مشترك' : D.personName(a.owner);
+    const who = D.solo() ? D.KINDS[a.kind]?.label || '' : a.owner === 'shared' || !a.owner ? 'مشترك' : D.personName(a.owner);
     return `<button class="accrow ${a.archived ? 'arch' : ''}" data-acc="${a.id}">${accIcon(a)}<span class="grow"><span class="t">${esc(a.name)}</span><span class="s">${esc(who)}${a.kind === 'credit' && a.limit ? ` · متاح ${money(a.limit + b, { dec: 0 })}` : ''}${a.dueDay ? ` · السداد يوم ${a.dueDay}` : ''}${a.archived ? ' · مقفول' : ''}</span></span><b class="num ${b < 0 ? 'neg' : 'pos'}">${amount(b)}</b></button>`;
   };
   root.innerHTML = `
   ${top('فلوسنا', { actions: `<button class="ib" id="srt" aria-label="ترتيب الحسابات">${ico('sort')}</button><button class="ib" id="tr" aria-label="تحويل">${ico('swap')}</button><button class="ib pri" id="add" aria-label="حساب جديد">${ico('plus')}</button>` })}
-  <div class="seg">${tabs.map((x) => `<button data-acc-who="${x.id}" class="${x.id === who ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>
+  ${D.solo() ? '' : `<div class="seg">${tabs.map((x) => `<button data-acc-who="${x.id}" class="${x.id === who ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`}
   <section class="card totals">
     <div class="bal ${assets + debts < 0 ? 'minus' : ''}"><span>الرصيد</span><b class="num">${amount(assets + debts)}</b></div>
     <div class="pos"><span>إجمالي الفلوس</span><b class="num">${amount(assets)}</b></div>
@@ -348,7 +349,7 @@ function filterBar(f, { kinds = true } = {}) {
     <details class="moref" ${['kind', 'person', 'account', 'category', 'place'].some((k) => (kinds || k !== 'kind') && f[k]) ? 'open' : ''}><summary>فلاتر أكتر${(() => { const n = ['kind', 'person', 'account', 'category', 'place'].filter((k) => (kinds || k !== 'kind') && f[k]).length; return n ? ` (${n})` : ''; })()}</summary>
     <div class="grid2">
       ${kinds ? `<select name="kind">${opt('', 'كل الأنواع', f.kind)}${opt('expense', 'مصاريف', f.kind)}${opt('income', 'دخل', f.kind)}${opt('transfer', 'تحويلات', f.kind)}</select>` : ''}
-      <select name="person">${opt('', 'الكل (مين)', f.person)}${D.people().map((p) => opt(p.id, esc(p.name), f.person)).join('')}${opt('both', 'الاتنين', f.person)}</select>
+      ${D.solo() ? '' : `<select name="person">${opt('', 'الكل (مين)', f.person)}${D.people().map((p) => opt(p.id, esc(p.name), f.person)).join('')}${opt('both', 'الاتنين', f.person)}</select>`}
       <select name="account">${opt('', 'كل الحسابات', f.account)}${D.accounts().map((a) => opt(a.id, esc(a.name), f.account)).join('')}</select>
       ${(() => {
         const mains = [...new Set(D.categories().map((c) => D.splitCat(D.catName(c))[0]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
@@ -469,7 +470,7 @@ export function tasksView(root) {
   root.innerHTML = `
   ${top('المهام والمشاوير', { actions: `<button class="ib pri" id="add" aria-label="مهمة جديدة">${ico('plus')}</button>` })}
   <div class="filters">
-    ${chips('who', [{ value: '', label: 'الكل' }, ...D.people().map((p) => ({ value: p.id, label: esc(p.name) })), { value: 'both', label: 'الاتنين' }], f.who)}
+    ${D.solo() ? '' : chips('who', [{ value: '', label: 'الكل' }, ...D.people().map((p) => ({ value: p.id, label: esc(p.name) })), { value: 'both', label: 'الاتنين' }], f.who)}
     ${lists.length ? chips('list', [{ value: '', label: 'كل القوايم' }, ...lists.map((l) => ({ value: l, label: '🗂 ' + esc(l) })), { value: '-', label: 'من غير قايمة' }], f.list, 'scroll') : ''}
     ${places.length ? chips('place', [{ value: '', label: 'كل الأماكن' }, ...places.map((p) => ({ value: p, label: '📍 ' + esc(p) }))], f.place, 'scroll') : ''}
     ${chips('done', [{ value: '', label: 'لسه' }, { value: '1', label: 'خلصت' }], f.done ? '1' : '')}

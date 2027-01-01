@@ -110,6 +110,8 @@ export function settings() {
 export const people = () => settings().people;
 // A "viewer" partner (limited): free to change their own accounts and the movements on them, everything else is read-only.
 // This is a lock on the app, not security: anyone holding the sync key can still write the data directly.
+// one-person mode (the default now): everything is mine, no "Asmaa / shared" pickers. Turn it off in settings to bring the two-person version back.
+export const solo = () => settings().solo !== false;
 export const isLimited = () => !!people().find((p) => p.id === S.me)?.limited;
 export const canEditAccount = (a) => !isLimited() || (a?.owner === S.me);
 export const canEditTxn = (t) => !isLimited() || [t.accountId, t.toAccountId].filter(Boolean).every((id) => get(id)?.owner === S.me);

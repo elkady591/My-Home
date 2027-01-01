@@ -217,6 +217,7 @@ function render(scrollTop) {
   };
   // don't wipe what is being typed on these pages when data syncs in the background
   if (!scrollTop && view.dataset.r === r && ['wish', 'import', 'settings', 'fixnames'].includes(r)) return;
+  document.body.classList.toggle('solo', D.solo());
   (views[r] || V.home)(view);
   view.dataset.r = r;
   const tab = (r === 'jamia' ? false : ['report', 'calendar', 'loans', 'trips', 'trip', 'budgets', 'wish', 'import', 'backup', 'fixnames', 'iconpacks', 'settings'].includes(r)) ? 'more' : (r === 'jamia' ? 'obligations' : r);

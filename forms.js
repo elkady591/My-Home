@@ -9,12 +9,13 @@ export function num(v) {
   return isFinite(n) ? n : NaN;
 }
 
-const personChips = (name, sel, withBoth = true, bothLabel = 'الاتنين', bothVal = 'both') =>
-  chips(name, D.people().map((p) => ({ value: p.id, label: esc(p.name), cls: 'pc-' + p.id })).concat(withBoth ? [{ value: bothVal, label: bothLabel }] : []), sel);
+const personChips = (name, sel, withBoth = true, bothLabel = 'الاتنين', bothVal = 'both') => D.solo()
+  ? `<input type="hidden" class="solop" name="${name}" value="${esc(bothVal === 'shared' ? D.S.me : D.S.me)}">`
+  : chips(name, D.people().map((p) => ({ value: p.id, label: esc(p.name), cls: 'pc-' + p.id })).concat(withBoth ? [{ value: bothVal, label: bothLabel }] : []), sel);
 
 // the bank that obligations, jamias and instalments are normally paid from (matched by name)
 const oblAcc = (accs) => (accs.find((a) => /waf+a/i.test(a.name || '')) || {}).id;
-const accOptions = (accs, sel) => accs.map((a) => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${D.KINDS[a.kind]?.icon || ''} ${esc(a.name)} · ${esc(D.personName(a.owner))}</option>`).join('');
+const accOptions = (accs, sel) => accs.map((a) => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${D.KINDS[a.kind]?.icon || ''} ${esc(a.name)}${D.solo() ? '' : ' · ' + esc(D.personName(a.owner))}</option>`).join('');
 
 // ---------------- transaction ----------------
 // Calculator for the amount field: + - × ÷ with the usual precedence, no eval.
