@@ -589,7 +589,7 @@ export function obligationSheet(o = {}) {
       const amount = bills.length ? 0 : num(d.amount);
       if (!d.name || (!bills.length && !(amount > 0))) { toast('اكتب الاسم والمبلغ'); return; }
       if (d.otype === 'transfer' && d.toAccountId === d.accountId) { toast('اختار حساب غير اللي بيتحوّل منه'); return; }
-      D.put({ type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, toAccountId: d.otype === 'transfer' && d.toAccountId && d.toAccountId !== d.accountId ? d.toAccountId : '', categoryId: d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {}, part: o.part || {}, bills, billAmts: o.billAmts || {}, note: (d.note || '').trim() });
+      D.put({ ...o, type: 'obligation', id: o.id, name: d.name, amount, freq: d.freq, day: d.freq === 'weekly' ? +d.wday : Math.min(31, Math.max(1, +d.mday || 1)), accountId: d.accountId, toAccountId: d.otype === 'transfer' && d.toAccountId && d.toAccountId !== d.accountId ? d.toAccountId : '', categoryId: d.categoryId, personId: d.personId, paused: !!d.paused, paid: o.paid || {}, part: o.part || {}, bills, billAmts: o.billAmts || {}, note: (d.note || '').trim() });
       closeSheet(); toast('اتحفظ ✓');
     };
     s.querySelector('#del')?.addEventListener('click', async () => {
