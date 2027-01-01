@@ -715,3 +715,15 @@ body.solo .ptag { display: none; }
 .accsel .chev { font-style: normal; color: var(--pri, #0b5d4f); font-size: 20px; }
 .accpick .acclist { margin-top: 6px; max-height: 280px; overflow: auto; }
 .acclist[hidden] { display: none; }
+
+.blk .jemo { font-style: normal; font-size: 28px; line-height: 1; }
+
+/* over today's limit */
+.hero.over { background: linear-gradient(135deg, #7a1f12, #c0392b) !important; }
+.hero.over .big { color: #fff; }
+.overbar { display: flex; flex-direction: row-reverse; overflow: hidden; }
+.overbar i { display: block; height: 100%; }
+.overbar b { display: block; height: 100%; background: #ffd24a; }
+.nextday { margin: 10px 0 6px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.18); font-weight: 700; font-size: 14px; line-height: 1.6; }
+.nextday b { font-size: 18px; }
+.nextday small { font-weight: 500; opacity: .85; }

@@ -135,6 +135,12 @@ function byMain(list) {
   const m = new Map();
   for (const t of list) {
     const c = D.get(t.categoryId);
+    if (!c && t.jamiaId) {
+      // jamia instalments have no category of their own: give them their own tile
+      const row = m.get('\u0000jam') || { c: null, jam: true, v: 0, ids: [], label: 'جمعيات' };
+      row.v += +t.amount || 0; row.ids.push(t.id); m.set('\u0000jam', row);
+      continue;
+    }
     const [main] = D.splitCat(c?.name || '');
     const parent = c && (cats.find((x) => x.kind === 'expense' && !x.deleted && x.name === main) || c);
     const row = m.get(main) || { c: parent, v: 0, ids: [], label: main ? word(main, parent?.ar) : 'من غير تصنيف' };
@@ -148,7 +154,7 @@ function byMain(list) {
 const top = (rows, n) => (rows.length <= n ? rows : [...rows.slice(0, n - 1), { c: null, label: 'تانية', v: D.sum(rows.slice(n - 1).map((r) => r.v)), ids: rows.slice(n - 1).flatMap((r) => r.ids) }]);
 
 const amount = (v) => `<b class="num">${money(v, { dec: 0 })}</b>`;
-const tiles = (rows) => `<div class="blocks n${rows.length}${rows.length >= 4 && rows.length % 2 === 0 ? ' lastwide' : ''}">${rows.map((r) => `<a href="#report" data-ids="${r.ids.join(',')}" data-label="${esc(r.label)}" class="blk ${r.c ? tone(r.c) : 'c0'}">${r.c ? glyph(r.c) : svg('box')}<span>${esc(r.label)}</span>${amount(r.v)}</a>`).join('')}</div>`;
+const tiles = (rows) => `<div class="blocks n${rows.length}${rows.length >= 4 && rows.length % 2 === 0 ? ' lastwide' : ''}">${rows.map((r) => `<a href="#report" data-ids="${r.ids.join(',')}" data-label="${esc(r.label)}" class="blk ${r.c ? tone(r.c) : r.jam ? 'c3' : 'c0'}">${r.c ? glyph(r.c) : r.jam ? '<i class="jemo">🤝</i>' : svg('box')}<span>${esc(r.label)}</span>${amount(r.v)}</a>`).join('')}</div>`;
 
 // what the chosen look adds to the home page, under the daily amount
 export function homeBlock(cycleExpenses) {

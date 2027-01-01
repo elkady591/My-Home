@@ -165,19 +165,29 @@ export function home(root) {
   const recent = D.txns().sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
   const daily = si.daily0;
   const usedPct = daily > 0 ? Math.min(100, (si.spentToday / daily) * 100) : 100;
+  // went over today's limit: show by how much and what tomorrow's limit becomes
+  const over = si.hasAccounts && si.left < 0;
+  const tomorrow = over ? (si.days > 1 ? Math.max(0, (si.liquid - si.obl) / (si.days - 1)) : 0) : 0;
+  const drop = over ? Math.max(0, daily - tomorrow) : 0;
+  const okPct = over && si.spentToday > 0 ? Math.max(0, Math.min(100, (Math.max(0, daily) / si.spentToday) * 100)) : 100;
 
   const mb = D.monthBudget();
   root.innerHTML = `
   ${top(`${hi} يا ${esc(me?.name || '')}`, { actions: `<a class="ib" href="#more" aria-label="المزيد">${ico('menu')}</a>` })}
   <p class="muted sub">${fmtFull(new Date())}</p>
   ${mb?.level ? `<a class="budwarn l${mb.level}" href="#budgets">${mb.level === 2 ? `عدّيتوا ميزانية الشهر بـ ${money(-mb.left, { dec: 0 })} ${CUR}` : `قربتوا من ميزانية الشهر: باقي ${money(mb.left, { dec: 0 })} ${CUR}`}</a>` : ''}
-  <section class="hero">
+  <section class="hero${over ? ' over' : ''}">
     ${D.solo() ? '' : `<div class="whotabs">${whoOptions().map((o) => `<button data-who="${o.value}" class="${o.value === who ? 'on' : ''}">${esc(o.label)}</button>`).join('')}</div>`}
     ${si.hasAccounts ? `
+    ${over ? `<div class="hl">⚠️ عدّيت حد النهارده</div>
+    <div class="big num">${money(-si.left, { dec: 0 })} <small>${CUR} زيادة</small></div>
+    <div class="muted2">اتصرف ${money(si.spentToday, { dec: 0 })} من ${money(Math.max(0, daily), { dec: 0 })} النهارده</div>
+    <div class="track light overbar"><i style="width:${okPct}%"></i><b style="width:${100 - okPct}%"></b></div>
+    <div class="nextday">🌅 ${si.days > 1 ? `بكرة هتقدر تصرف <b class="num">${money(tomorrow, { dec: 0 })}</b> ${CUR} بس${drop >= 1 ? ` <small>(أقل بـ ${money(drop, { dec: 0 })} ${CUR} كل يوم لحد القبض)</small>` : ''}` : 'النهارده آخر يوم قبل القبض'}</div>` : `
     <div class="hl">${who === 'all' ? 'تقدروا تصرفوا النهارده' : who === 'shared' ? 'من الفلوس المشتركة تقدروا تصرفوا' : who === D.S.me ? 'تقدر تصرف النهارده' : `${esc(D.personName(who))} تقدر تصرف النهارده`}</div>
     <div class="big num ${si.left < 0 ? 'neg' : ''}">${money(si.left, { dec: 0 })} <small>${CUR}</small></div>
     <div class="muted2">اتصرف ${money(si.spentToday, { dec: 0 })} من ${money(Math.max(0, daily), { dec: 0 })} النهارده</div>
-    <div class="track light"><i style="width:${usedPct}%"></i></div>
+    <div class="track light"><i style="width:${usedPct}%"></i></div>`}
     <div class="muted2">باقي <b>${si.days}</b> يوم على القبض (${fmtDay(si.cycle.next)})</div>
     <div class="mini">
       <div><span>فلوس متاحة</span><b class="num">${money(si.liquid, { dec: 0 })}</b></div>
@@ -634,7 +644,7 @@ export function report(root) {
     const pTo = D.iso(D.addDays(D.parseISO(from), -1)), pFrom = D.iso(D.addDays(D.parseISO(from), -len));
     prevE = D.sum(filterTxns({ ...f, kind: 'expense', period: 'custom', from: pFrom, to: pTo }).map((t) => t.amount));
   }
-  const mainOf = (t) => { const c = catOf(t.categoryId); return c ? D.splitCat(D.catName(c))[0] : ''; };
+  const mainOf = (t) => { const c = catOf(t.categoryId); return c ? D.splitCat(D.catName(c))[0] : (t.jamiaId ? 'جمعيات 🤝' : ''); };
   const plainText = (h) => String(h).replace(/<[^>]*>/g, '');
   const base = f.kind === 'income' ? inc : exp, T = f.kind === 'income' ? I : E;
   const groupRows = (key, src = base) => {
