@@ -616,7 +616,7 @@ export function payObligation(id, date) {
     <div class="amount"><input name="amount" inputmode="decimal" value="${left}"><span>${CUR}</span></div>
     <label class="check" id="partbox" hidden><input type="checkbox" name="partial" checked> ده جزء بس، والباقي لسه عليّا</label>
     <div class="field"><label>${o.toAccountId ? 'هتحوّل من أنهي حساب؟' : 'هتدفع من أنهي حساب؟'}</label>
-      <div class="acclist">${accs.map((a) => `<label class="accopt"><input type="radio" name="accountId" value="${a.id}" ${a.id === def ? 'checked' : ''}><span>${accIcon(a)}<b>${esc(a.name)}</b><small>${esc(D.personName(a.owner))} · ${a.kind === 'credit' ? 'مستحق ' + money(-D.balance(a), { dec: 0 }) : money(D.balance(a), { dec: 0 })}</small></span></label>`).join('')}</div>
+      <div class="accpick"><button type="button" class="accsel" aria-label="اختار الحساب"></button><div class="acclist" hidden>${accs.map((a) => `<label class="accopt"><input type="radio" name="accountId" value="${a.id}" ${a.id === def ? 'checked' : ''}><span>${accIcon(a)}<b>${esc(a.name)}</b><small>${esc(D.personName(a.owner))} · ${a.kind === 'credit' ? 'مستحق ' + money(-D.balance(a), { dec: 0 }) : money(D.balance(a), { dec: 0 })}</small></span></label>`).join('')}</div></div>
     </div>
     <div class="field"><label>تاريخ الدفع</label><input type="date" name="date" value="${D.today()}"></div>
     <label class="check"><input type="checkbox" name="remember" checked> افتكر الحساب ده للمرة الجاية</label>
@@ -624,6 +624,14 @@ export function payObligation(id, date) {
   </form>`, (s) => {
     const f = s.querySelector('#pay');
     f.amount.oninput = () => { const a = num(f.amount.value); s.querySelector('#partbox').hidden = !(a > 0 && a < left); };
+    {
+      // the account is a tab: tap to open the list, pick one and it folds back
+      const sel = f.querySelector('.accsel'), list = f.querySelector('.acclist');
+      const show = () => { const c = f.querySelector('[name=accountId]:checked'); sel.innerHTML = (c ? c.nextElementSibling.innerHTML : '<b>اختار الحساب</b>') + '<em class="chev">▾</em>'; };
+      show();
+      sel.onclick = () => { list.hidden = !list.hidden; sel.classList.toggle('open', !list.hidden); };
+      list.addEventListener('change', () => { show(); list.hidden = true; sel.classList.remove('open'); });
+    }
     f.onsubmit = async (e) => {
       e.preventDefault();
       const d = formData(f);
