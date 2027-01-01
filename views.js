@@ -294,7 +294,7 @@ function accountDetail(a) {
 }
 
 // ================= TRANSACTIONS =================
-export const txFilter = { period: 'cycle', from: '', to: '', kind: '', person: '', account: '', category: '', subcat: '', place: '', project: '', q: '' };
+export const txFilter = { period: 'cycle', from: '', to: '', kind: '', person: '', account: '', category: '', subcat: '', place: '', project: '', q: '', view: 'period', day: '', month: '' };
 
 export function periodRange(p, from, to) {
   const now = new Date();
@@ -340,12 +340,12 @@ export function filterTxns(f) {
       .some((x) => (x || '').toLowerCase().includes(q))));
 }
 
-function filterBar(f, { kinds = true } = {}) {
+function filterBar(f, { kinds = true, period = true } = {}) {
   const opt = (v, l, sel) => `<option value="${esc(v)}" ${String(v) === String(sel) ? 'selected' : ''}>${l}</option>`;
   return `<div class="filters">
     <input name="q" type="search" placeholder="ابحث بكلمة أو مبلغ أو مكان..." value="${esc(f.q)}">
-    <select name="period">${Object.entries(PERIODS).map(([k, v]) => opt(k, v, f.period)).join('')}</select>
-    ${f.period === 'custom' ? `<div class="grid2"><input type="date" name="from" value="${f.from}"><input type="date" name="to" value="${f.to}"></div>` : ''}
+    ${period ? `<select name="period">${Object.entries(PERIODS).map(([k, v]) => opt(k, v, f.period)).join('')}</select>` : ''}
+    ${period && f.period === 'custom' ? `<div class="grid2"><input type="date" name="from" value="${f.from}"><input type="date" name="to" value="${f.to}"></div>` : ''}
     <details class="moref" ${['kind', 'person', 'account', 'category', 'place'].some((k) => (kinds || k !== 'kind') && f[k]) ? 'open' : ''}><summary>فلاتر أكتر${(() => { const n = ['kind', 'person', 'account', 'category', 'place'].filter((k) => (kinds || k !== 'kind') && f[k]).length; return n ? ` (${n})` : ''; })()}</summary>
     <div class="grid2">
       ${kinds ? `<select name="kind">${opt('', 'كل الأنواع', f.kind)}${opt('expense', 'مصاريف', f.kind)}${opt('income', 'دخل', f.kind)}${opt('transfer', 'تحويلات', f.kind)}</select>` : ''}
@@ -385,8 +385,15 @@ export function exportTxns(list, name) {
 
 export function txnsView(root) {
   const f = txFilter;
+  // view mode: one day, one month, or the chosen period (cycle, year...)
+  const mode = f.view || 'period';
+  if (mode === 'day' && !f.day) f.day = D.today();
+  if (mode === 'month' && !f.month) f.month = D.today().slice(0, 7);
+  let ff = f;
+  if (mode === 'day') ff = { ...f, period: 'custom', from: f.day, to: f.day };
+  else if (mode === 'month') { const [y, m] = f.month.split('-').map(Number); ff = { ...f, period: 'custom', from: `${f.month}-01`, to: D.iso(new Date(y, m, 0)) }; }
   // searching looks through all time, not only the chosen period
-  const list = filterTxns(f.q ? { ...f, period: 'all' } : f).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+  const list = filterTxns(f.q ? { ...ff, period: 'all' } : ff).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
   const exp = D.sum(list.filter((t) => t.kind === 'expense').map((t) => t.amount));
   const inc = D.sum(list.filter((t) => t.kind === 'income').map((t) => t.amount));
   const shown = list.slice(0, 300);
@@ -394,7 +401,10 @@ export function txnsView(root) {
   for (const t of shown) { if (!byDay.has(t.date)) byDay.set(t.date, []); byDay.get(t.date).push(t); }
   root.innerHTML = `
   ${top('الحركات', { actions: `<a class="ib" href="#calendar" aria-label="النتيجة الشهرية">${ico('calendar')}</a><button class="ib wide" id="xl" aria-label="Excel">${ico('download')}<b>Excel</b></button>` })}
-  ${filterBar(f)}
+  <div class="seg tvmode">${[['day', '📅 يوم'], ['month', '🗓️ شهر'], ['period', '📚 فترة']].map(([k, l]) => `<button type="button" data-txv="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  ${mode === 'day' ? `<div class="daynav"><button type="button" data-tvstep="-1" aria-label="اليوم اللي قبله">${ico('prev')}</button><label class="navlbl"><b>${fmtWeekday(f.day)} ${fmtDay(f.day)}${f.day.slice(0, 4) !== D.today().slice(0, 4) ? ' ' + f.day.slice(0, 4) : ''}</b><input type="date" id="tvday" value="${f.day}"></label><button type="button" data-tvstep="1" aria-label="اليوم اللي بعده">${ico('next')}</button></div>` : ''}
+  ${mode === 'month' ? `<div class="daynav"><button type="button" data-tvstep="-1" aria-label="الشهر اللي قبله">${ico('prev')}</button><label class="navlbl"><b>${new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' }).format(D.parseISO(f.month + '-01'))}</b><input type="month" id="tvmonth" value="${f.month}"></label><button type="button" data-tvstep="1" aria-label="الشهر اللي بعده">${ico('next')}</button></div>` : ''}
+  ${filterBar(f, { period: mode === 'period' })}
   ${f.q ? `<p class="muted sub">البحث في كل الوقت · ${list.length} نتيجة</p>` : ''}
   <section class="hero slim"><div class="mini">
     <div><span>مصاريف</span><b class="num">${money(exp, { dec: 0 })}</b></div>
@@ -404,6 +414,15 @@ export function txnsView(root) {
   ${[...byDay.entries()].map(([d, l]) => `<section class="card day"><div class="ch"><h2>${fmtWeekday(d)} ${fmtDay(d)}</h2><span class="num muted">${money(-D.sum(l.filter((t) => t.kind === 'expense').map((t) => t.amount)), { dec: 0 })}</span></div>${l.map((t) => txnRow(t)).join('')}</section>`).join('') || '<section class="card"><p class="empty">مفيش حركات بالفلاتر دي</p></section>'}
   ${list.length > shown.length ? `<p class="muted center">بيظهر أول ${shown.length} من ${list.length}. ضيّق الفلاتر أو نزّل Excel.</p>` : ''}`;
   bindFilters(root, f, () => txnsView(root));
+  root.querySelectorAll('[data-txv]').forEach((b) => (b.onclick = () => { f.view = b.dataset.txv; txnsView(root); }));
+  root.querySelectorAll('[data-tvstep]').forEach((b) => (b.onclick = () => {
+    const n = +b.dataset.tvstep;
+    if (mode === 'day') f.day = D.iso(D.addDays(D.parseISO(f.day), n));
+    else { const [y, m] = f.month.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); f.month = D.iso(d).slice(0, 7); }
+    txnsView(root);
+  }));
+  root.querySelector('#tvday')?.addEventListener('change', (e) => { if (e.target.value) { f.day = e.target.value; txnsView(root); } });
+  root.querySelector('#tvmonth')?.addEventListener('change', (e) => { if (e.target.value) { f.month = e.target.value; txnsView(root); } });
   bindLists(root);
   root.querySelector('#xl').onclick = () => exportTxns(list, `حركات-${D.today()}.csv`);
 }
