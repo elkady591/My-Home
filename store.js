@@ -300,6 +300,8 @@ export const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() 
 export const daysBetween = (a, b) => Math.round((parseISO(iso(b)) - parseISO(iso(a))) / 864e5);
 const dayInMonth = (y, m, day) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()));
 export const today = () => iso(new Date());
+// HH:MM right now, for a payment made today (a back-dated one has no known time)
+export const timeFor = (date) => { if (date && date !== today()) return ''; const n = new Date(); return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
 
 export function payday(personId) {
   const p = people().find((x) => x.id === personId);

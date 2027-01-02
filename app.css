@@ -740,3 +740,23 @@ body.solo .ptag { display: none; }
 .dshow.empty { opacity: .5; }
 .daterow .dshow { inset: 0 24px 0 6px; justify-content: center; }
 .grid2 .dwrap { flex: none; }
+
+/* home hero: dark violet card with soft swirl lines */
+.hero.vp { position: relative; overflow: hidden; border-radius: 28px; padding: 22px 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' fill='none' stroke='%23b69cff' stroke-linecap='round'%3E%3Cpath d='M-20 260C80 200 140 40 260 20S400 60 430 10' stroke-opacity='.35' stroke-width='1.5'/%3E%3Cpath d='M-20 290C100 230 170 70 290 50S420 100 440 40' stroke-opacity='.28' stroke-width='1.2'/%3E%3Cpath d='M40 310C140 240 200 110 320 90S430 140 450 80' stroke-opacity='.22' stroke-width='1'/%3E%3Cpath d='M120 330C200 250 260 150 360 130' stroke-opacity='.18' stroke-width='1'/%3E%3C/svg%3E") center/cover no-repeat, radial-gradient(120% 140% at 100% 0%, #3a2a78 0%, #1a1438 48%, #0b0a1c 100%) !important; box-shadow: 0 12px 32px rgba(20,12,60,.45); border: 1px solid rgba(182,156,255,.16); }
+.hero.vp .hl { font-size: 14px; letter-spacing: .3px; opacity: .8; }
+.hero.vp .big { font-size: 52px; letter-spacing: -1px; }
+.hero.vp .mini > div { background: rgba(255,255,255,.07) !important; border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(4px); border-radius: 16px; }
+.hero.vp .track.light { background: rgba(255,255,255,.12); }
+.hero.vp .track.light i { background: linear-gradient(90deg, #9b7bff, #4fd6c8); }
+.hero.vp.over { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' fill='none' stroke='%23b69cff' stroke-linecap='round'%3E%3Cpath d='M-20 260C80 200 140 40 260 20S400 60 430 10' stroke-opacity='.35' stroke-width='1.5'/%3E%3Cpath d='M-20 290C100 230 170 70 290 50S420 100 440 40' stroke-opacity='.28' stroke-width='1.2'/%3E%3Cpath d='M40 310C140 240 200 110 320 90S430 140 450 80' stroke-opacity='.22' stroke-width='1'/%3E%3Cpath d='M120 330C200 250 260 150 360 130' stroke-opacity='.18' stroke-width='1'/%3E%3C/svg%3E") center/cover no-repeat, linear-gradient(135deg, #5a1410, #b3362a) !important; }
+
+.hero.vp .loanrow { margin-top: 8px; }
+.hero.vp .loanrow a { display: block; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 8px 12px; color: inherit; text-decoration: none; }
+.hero.vp .loanrow a span { display: block; font-size: 12px; opacity: .8; }
+.hero.vp .loanrow a b { font-size: 18px; }
+.vpnote { margin: 6px 2px 0; font-size: 12px; opacity: .6; }
+
+.hero.vp .loanrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hero.vp .loanrow a { padding: 8px 8px; }
+.hero.vp .loanrow a span { font-size: 11px; }
+.hero.vp .loanrow a b { font-size: 16px; }

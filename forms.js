@@ -711,7 +711,7 @@ export function payObligation(id, date) {
       if (!d.accountId) { toast('اختار الحساب'); return; }
       const acc = D.get(d.accountId);
       if (o.toAccountId && d.accountId === o.toAccountId) { toast('اختار حساب غير اللي بتحوّل له'); return; }
-      const t = await D.put({ type: 'txn', kind: o.toAccountId ? 'transfer' : 'expense', ...(o.toAccountId ? { toAccountId: o.toAccountId } : {}), amount, accountId: d.accountId, categoryId: o.toAccountId ? (o.categoryId || '') : (d.categoryId || ''), personId: acc && acc.owner !== 'shared' ? acc.owner : (o.personId || D.S.me), date: d.date || D.today(), note: o.name, obligationId: o.id, createdAt: Date.now() });
+      const t = await D.put({ type: 'txn', time: D.timeFor(d.date || D.today()), kind: o.toAccountId ? 'transfer' : 'expense', ...(o.toAccountId ? { toAccountId: o.toAccountId } : {}), amount, accountId: d.accountId, categoryId: o.toAccountId ? (o.categoryId || '') : (d.categoryId || ''), personId: acc && acc.owner !== 'shared' ? acc.owner : (o.personId || D.S.me), date: d.date || D.today(), note: o.name, obligationId: o.id, createdAt: Date.now() });
       const cur = D.get(o.id) || o;
       const closes = amount >= left || !d.partial;
       const part = { ...(cur.part || {}), [date]: [...(cur.part?.[date] || []), t.id] };
@@ -951,7 +951,7 @@ export function jamiaMove(j, kind) {
       if (!(a > 0)) { toast('اكتب المبلغ'); return; }
       const acc = D.get(d.accountId);
       localStorage.setItem('bitna_lastAcc', d.accountId);
-      await D.put({ type: 'txn', kind: pay ? 'expense' : 'income', amount: a, accountId: d.accountId, categoryId: '', personId: acc && acc.owner !== 'shared' ? acc.owner : D.S.me, date: d.date || D.today(), note: `${pay ? 'قسط' : 'قبض'} ${j.name}`, jamiaId: j.id, noBudget: true, createdAt: Date.now() });
+      await D.put({ type: 'txn', time: D.timeFor(d.date || D.today()), kind: pay ? 'expense' : 'income', amount: a, accountId: d.accountId, categoryId: '', personId: acc && acc.owner !== 'shared' ? acc.owner : D.S.me, date: d.date || D.today(), note: `${pay ? 'قسط' : 'قبض'} ${j.name}`, jamiaId: j.id, noBudget: true, createdAt: Date.now() });
       D.put({ ...D.get(j.id), accountId: d.accountId });
       closeSheet(); toast(pay ? 'اتسجّل القسط ✓' : 'اتسجّل القبض ✓');
     };
@@ -1071,7 +1071,7 @@ export function instPlanSheet(p = {}) {
         const acc = D.get(d.accountId);
         localStorage.setItem('bitna_lastAcc', d.accountId);
         const pid = id || [...D.all('instplan')].pop()?.id;
-        await D.put({ type: 'txn', kind: 'expense', amount: down, accountId: d.accountId, categoryId: rec.categoryId, personId: acc && acc.owner !== 'shared' ? acc.owner : D.S.me, date: rec.start, note: `مقدّم ${rec.item}`, instId: pid, instDown: true, createdAt: Date.now() });
+        await D.put({ type: 'txn', time: D.timeFor(rec.start), kind: 'expense', amount: down, accountId: d.accountId, categoryId: rec.categoryId, personId: acc && acc.owner !== 'shared' ? acc.owner : D.S.me, date: rec.start, note: `مقدّم ${rec.item}`, instId: pid, instDown: true, createdAt: Date.now() });
       }
       closeSheet(); toast('اتحفظت ✓');
     };
@@ -1103,7 +1103,7 @@ export function instPay(p) {
       if (!(a > 0)) { toast('اكتب المبلغ'); return; }
       const acc = D.get(d.accountId);
       localStorage.setItem('bitna_lastAcc', d.accountId);
-      await D.put({ type: 'txn', kind: 'expense', amount: a, accountId: d.accountId, categoryId: p.categoryId || '', personId: acc && acc.owner !== 'shared' ? acc.owner : D.S.me, date: d.date || D.today(), note: `قسط ${p.item}`, instId: p.id, createdAt: Date.now() });
+      await D.put({ type: 'txn', time: D.timeFor(d.date || D.today()), kind: 'expense', amount: a, accountId: d.accountId, categoryId: p.categoryId || '', personId: acc && acc.owner !== 'shared' ? acc.owner : D.S.me, date: d.date || D.today(), note: `قسط ${p.item}`, instId: p.id, createdAt: Date.now() });
       D.put({ ...D.get(p.id), accountId: d.accountId });
       closeSheet(); toast('اتسجّل القسط ✓');
     };

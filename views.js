@@ -176,7 +176,7 @@ export function home(root) {
   ${top(`${hi} يا ${esc(me?.name || '')}`, { actions: `<a class="ib" href="#more" aria-label="المزيد">${ico('menu')}</a>` })}
   <p class="muted sub">${fmtFull(new Date())}</p>
   ${mb?.level ? `<a class="budwarn l${mb.level}" href="#budgets">${mb.level === 2 ? `عدّيتوا ميزانية الشهر بـ ${money(-mb.left, { dec: 0 })} ${CUR}` : `قربتوا من ميزانية الشهر: باقي ${money(mb.left, { dec: 0 })} ${CUR}`}</a>` : ''}
-  <section class="hero${over ? ' over' : ''}">
+  <section class="hero vp${over ? ' over' : ''}">
     ${D.solo() ? '' : `<div class="whotabs">${whoOptions().map((o) => `<button data-who="${o.value}" class="${o.value === who ? 'on' : ''}">${esc(o.label)}</button>`).join('')}</div>`}
     ${si.hasAccounts ? `
     ${over ? `<div class="hl">⚠️ عدّيت حد النهارده</div>
@@ -267,10 +267,18 @@ export function accounts(root) {
   root.innerHTML = `
   ${top('فلوسنا', { actions: `<button class="ib" id="srt" aria-label="ترتيب الحسابات">${ico('sort')}</button><button class="ib" id="tr" aria-label="تحويل">${ico('swap')}</button><button class="ib pri" id="add" aria-label="حساب جديد">${ico('plus')}</button>` })}
   ${D.solo() ? '' : `<div class="seg">${tabs.map((x) => `<button data-acc-who="${x.id}" class="${x.id === who ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`}
-  <section class="card totals">
-    <div class="bal ${assets + debts < 0 ? 'minus' : ''}"><span>الرصيد</span><b class="num">${amount(assets + debts)}</b></div>
-    <div class="pos"><span>إجمالي الفلوس</span><b class="num">${amount(assets)}</b></div>
-    <div class="neg"><span>إجمالي اللي علينا</span><b class="num">${amount(debts)}</b></div>
+  <section class="hero vp acctot">
+    <div class="hl">الرصيد</div>
+    <div class="big num ${assets + debts < 0 ? 'neg' : ''}">${money(assets + debts, { dec: 0 })} <small>${CUR}</small></div>
+    <div class="mini">
+      <div><span>إجمالي الفلوس</span><b class="num">${money(assets, { dec: 0 })}</b></div>
+      <div><span>إجمالي اللي علينا</span><b class="num">${money(debts, { dec: 0 })}</b></div>
+    </div>
+    ${(D.solo() || who === 'all') && (D.loansOut() || D.loansIn() || D.spendInfo('all').obl) ? `<div class="mini loanrow">
+      <a href="#loans"><span>🤝 لينا عند الناس</span><b class="num">${money(D.loansOut(), { dec: 0 })}</b></a>
+      <a href="#loans"><span>💸 علينا للناس</span><b class="num">${money(D.loansIn(), { dec: 0 })}</b></a>
+      <a href="#obligations"><span>📅 التزامات لسه</span><b class="num">${money(D.spendInfo('all').obl, { dec: 0 })}</b></a>
+    </div><p class="vpnote">السلف والالتزامات دي مش داخلة في الرصيد فوق</p>` : ''}
   </section>
   ${counted.length ? `<section class="card acclist2">${counted.map(row).join('')}</section>` : ''}
   ${sharedCounted.length ? `<h3 class="outhead">حسابات مشتركة · ${amount(sharedTotal)} (مش داخلة في الإجمالي فوق)</h3><section class="card acclist2">${sharedCounted.map(row).join('')}</section>` : ''}
