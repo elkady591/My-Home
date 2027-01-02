@@ -52,16 +52,14 @@ sheetHooks.push((s) => {
   };
   const clampPos = (x, y) => [Math.max(4, Math.min(innerWidth - pad.offsetWidth - 4, x)), Math.max(4, Math.min(innerHeight - pad.offsetHeight - 4, y))];
   const place = (x, y) => { [x, y] = clampPos(x, y); pad.style.left = x + 'px'; pad.style.top = y + 'px'; };
-  const placeSaved = () => {
-    if (pad.hidden) return;
-    let p = null; try { p = JSON.parse(localStorage.getItem('bitna_padpos')); } catch {}
-    place(p ? p.x : (innerWidth - pad.offsetWidth) / 2, p ? p.y : Math.min(300, innerHeight - pad.offsetHeight - 90));
-  };
+  // opens at the top of the screen (clear of the fields) each time a sheet opens; moving it sticks until the sheet closes
+  let here = null;
+  const placeSaved = () => { if (pad.hidden) return; place(here ? here.x : 20, here ? here.y : 4); };
   new MutationObserver(placeSaved).observe(pad, { attributes: true, attributeFilter: ['hidden'] });
   const hd = pad.querySelector('.kphandle'); let drag = null;
   hd.onpointerdown = (e) => { const r = pad.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; hd.setPointerCapture(e.pointerId); e.preventDefault(); };
   hd.onpointermove = (e) => { if (drag) place(e.clientX - drag.dx, e.clientY - drag.dy); };
-  hd.onpointerup = hd.onpointercancel = () => { if (!drag) return; drag = null; try { localStorage.setItem('bitna_padpos', JSON.stringify({ x: parseFloat(pad.style.left), y: parseFloat(pad.style.top) })); } catch {} };
+  hd.onpointerup = hd.onpointercancel = () => { if (!drag) return; drag = null; here = { x: parseFloat(pad.style.left), y: parseFloat(pad.style.top) }; };
   for (const i of inputs) {
     i.setAttribute('inputmode', 'none'); i.readOnly = true; i.removeAttribute('autofocus');
     i.addEventListener('click', () => {
