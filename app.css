@@ -731,3 +731,12 @@ body.solo .ptag { display: none; }
 .kpexpr { grid-column: 1 / -1; text-align: center; direction: ltr; font-size: 13px; color: var(--muted); min-height: 0; }
 .kpexpr:empty { display: none; }
 .amount input[readonly] { cursor: pointer; }
+
+/* date fields: show DD/MM/YYYY over the native picker */
+.dwrap { position: relative; display: block; flex: 1 1 0; min-width: 0; }
+.dwrap > input[type=date] { width: 100%; color: transparent; }
+.dwrap > input[type=date]::-webkit-datetime-edit { opacity: 0; }
+.dshow { position: absolute; inset: 0 40px 0 12px; display: flex; align-items: center; direction: ltr; pointer-events: none; font: inherit; color: inherit; white-space: nowrap; overflow: hidden; }
+.dshow.empty { opacity: .5; }
+.daterow .dshow { inset: 0 24px 0 6px; justify-content: center; }
+.grid2 .dwrap { flex: none; }

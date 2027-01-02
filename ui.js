@@ -199,3 +199,24 @@ export function keyFeedback(k) {
     o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.08);
   } catch {}
 }
+
+// ---- every date field shows day/month/year, whatever the phone's language says ----
+{
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const fmt = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('/') : '');
+  const wrap = (i) => {
+    if (i.dataset.dw || i.closest('.navlbl')) return;
+    i.dataset.dw = '1';
+    const w = document.createElement('span'), sh = document.createElement('span');
+    w.className = 'dwrap'; sh.className = 'dshow';
+    i.parentNode.insertBefore(w, i); w.append(i, sh);
+    const upd = () => { const t = fmt(desc.get.call(i)); sh.textContent = t || 'اختار التاريخ'; sh.classList.toggle('empty', !t); };
+    Object.defineProperty(i, 'value', { get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); upd(); }, configurable: true });
+    i.addEventListener('input', upd); i.addEventListener('change', upd);
+    upd();
+  };
+  let queued = false;
+  const scan = () => { queued = false; document.querySelectorAll('input[type=date]:not([data-dw])').forEach(wrap); };
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(scan); } }).observe(document.documentElement, { childList: true, subtree: true });
+  scan();
+}
