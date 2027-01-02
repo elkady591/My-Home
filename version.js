@@ -1,6 +1,7 @@
 // Bump on every release (patch for fixes, minor for new features) and add a line to the log below.
-export const VERSION = '2.22.4';
+export const VERSION = '2.22.5';
 export const CHANGELOG = [
+  ['2.22.5', 'السحب يمين وشمال بينقلك بين التابات اللي تحت'],
   ['2.22.4', 'كارت الرئيسية وفلوسنا بشكل جديد (بنفسجي) · فلوسنا فيها السلف والالتزامات · الدفعات بتتسجل بالوقت'],
   ['2.22.3', 'كيبورد الأرقام في الشاشات بيفتح فوق (برّه الكلام) وتقدر تحركه'],
   ['2.22.2', 'كل خانات التاريخ بقت يوم/شهر/سنة'],

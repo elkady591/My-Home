@@ -255,3 +255,32 @@ boot();
 
 // long-press on anything but a text box shouldn't open the browser's Copy / Select all menu
 addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input, textarea, [contenteditable="true"]')) e.preventDefault(); });
+
+// swipe the screen sideways to move between the bottom tabs (swipe right = the tab on the left)
+{
+  let sx = 0, sy = 0, st = 0, ok = false;
+  const blocked = (el) => {
+    if (!el || !el.closest) return true;
+    if (el.closest('input, textarea, select, .handle, .kphandle, .keypad, #sheet-root, .sheet, .nav, .cogrp[draggable], [data-noswipe]')) return true;
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      const o = getComputedStyle(n).overflowX;
+      if ((o === 'auto' || o === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;
+    }
+    return false;
+  };
+  document.addEventListener('touchstart', (e) => {
+    ok = e.touches.length === 1 && !sheetOpen() && !!document.querySelector('.nav') && !blocked(e.target);
+    if (ok) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); }
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!ok) return;
+    ok = false;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - st > 700) return;
+    const tabs = [...document.querySelectorAll('.nav [data-r]')];
+    const i = tabs.findIndex((a) => a.classList.contains('on'));
+    if (i < 0) return;
+    const next = tabs[i + (dx > 0 ? 1 : -1)];
+    if (next) location.hash = next.getAttribute('href');
+  }, { passive: true });
+}
