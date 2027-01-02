@@ -669,12 +669,34 @@ export function payObligation(id, date) {
     <div class="field"><label>${o.toAccountId ? 'هتحوّل من أنهي حساب؟' : 'هتدفع من أنهي حساب؟'}</label>
       <div class="accpick"><button type="button" class="accsel" aria-label="اختار الحساب"></button><div class="acclist" hidden>${accs.map((a) => `<label class="accopt"><input type="radio" name="accountId" value="${a.id}" ${a.id === def ? 'checked' : ''}><span>${accIcon(a)}<b>${esc(a.name)}</b><small>${esc(D.personName(a.owner))} · ${a.kind === 'credit' ? 'مستحق ' + money(-D.balance(a), { dec: 0 }) : money(D.balance(a), { dec: 0 })}</small></span></label>`).join('')}</div></div>
     </div>
+    ${o.toAccountId ? '' : `<div class="field"><label>🏷️ التصنيف</label><select id="pyMain"></select></div>
+    <div class="field" id="pySubF" hidden><label>🔖 التصنيف الفرعي</label><select id="pySub"></select></div>
+    <input type="hidden" name="categoryId" value="${o.categoryId || ''}">`}
     <div class="field"><label>تاريخ الدفع</label><input type="date" name="date" value="${D.today()}"></div>
     <label class="check"><input type="checkbox" name="remember" checked> افتكر الحساب ده للمرة الجاية</label>
     <button class="btn pri full big">${o.toAccountId ? 'حوّل' : 'ادفع'}</button>
   </form>`, (s) => {
     const f = s.querySelector('#pay');
     f.amount.oninput = () => { const a = num(f.amount.value); s.querySelector('#partbox').hidden = !(a > 0 && a < left); };
+    if (!o.toAccountId) {
+      // main category, then its sub-categories (empty sub = the main itself)
+      const cats = D.categories('expense'), SEP = D.CAT_SEP;
+      const mains = [...new Set(cats.map((c) => D.splitCat(c.name)[0]))];
+      const mainRec = (m) => cats.find((c) => c.name === m);
+      const subsOf = (m) => cats.filter((c) => c.name.startsWith(m + SEP));
+      const cur = cats.find((c) => c.id === o.categoryId), [curMain, curSub] = cur ? D.splitCat(cur.name) : ['', ''];
+      const selMain = f.querySelector('#pyMain'), selSub = f.querySelector('#pySub'), hid = f.querySelector('[name="categoryId"]');
+      selMain.innerHTML = '<option value="">—</option>' + mains.map((m) => { const r = mainRec(m); return `<option value="${esc(m)}" ${m === curMain ? 'selected' : ''}>${esc((r?.icon || '') + ' ' + (r ? D.catName(r) : m))}</option>`; }).join('');
+      const fillSub = (keep) => {
+        const m = selMain.value, subs = m ? subsOf(m) : [];
+        f.querySelector('#pySubF').hidden = !subs.length;
+        selSub.innerHTML = '<option value="">— (من غير فرعي)</option>' + subs.map((c) => `<option value="${c.id}" ${keep && c.id === o.categoryId ? 'selected' : ''}>${esc(c.icon || '')} ${esc(D.splitCat(D.catName(c))[1] || D.catName(c))}</option>`).join('');
+        hid.value = selSub.value || mainRec(m)?.id || '';
+      };
+      fillSub(!!curSub);
+      selMain.onchange = () => fillSub(false);
+      selSub.onchange = () => { hid.value = selSub.value || mainRec(selMain.value)?.id || ''; };
+    }
     {
       // the account is a tab: tap to open the list, pick one and it folds back
       const sel = f.querySelector('.accsel'), list = f.querySelector('.acclist');
@@ -691,11 +713,11 @@ export function payObligation(id, date) {
       if (!d.accountId) { toast('اختار الحساب'); return; }
       const acc = D.get(d.accountId);
       if (o.toAccountId && d.accountId === o.toAccountId) { toast('اختار حساب غير اللي بتحوّل له'); return; }
-      const t = await D.put({ type: 'txn', kind: o.toAccountId ? 'transfer' : 'expense', ...(o.toAccountId ? { toAccountId: o.toAccountId } : {}), amount, accountId: d.accountId, categoryId: o.categoryId || '', personId: acc && acc.owner !== 'shared' ? acc.owner : (o.personId || D.S.me), date: d.date || D.today(), note: o.name, obligationId: o.id, createdAt: Date.now() });
+      const t = await D.put({ type: 'txn', kind: o.toAccountId ? 'transfer' : 'expense', ...(o.toAccountId ? { toAccountId: o.toAccountId } : {}), amount, accountId: d.accountId, categoryId: o.toAccountId ? (o.categoryId || '') : (d.categoryId || ''), personId: acc && acc.owner !== 'shared' ? acc.owner : (o.personId || D.S.me), date: d.date || D.today(), note: o.name, obligationId: o.id, createdAt: Date.now() });
       const cur = D.get(o.id) || o;
       const closes = amount >= left || !d.partial;
       const part = { ...(cur.part || {}), [date]: [...(cur.part?.[date] || []), t.id] };
-      D.put({ ...cur, accountId: d.remember ? d.accountId : cur.accountId, paid: closes ? { ...(cur.paid || {}), [date]: t.id } : cur.paid || {}, part });
+      D.put({ ...cur, ...(!o.toAccountId && !cur.categoryId && d.categoryId ? { categoryId: d.categoryId } : {}), accountId: d.remember ? d.accountId : cur.accountId, paid: closes ? { ...(cur.paid || {}), [date]: t.id } : cur.paid || {}, part });
       closeSheet();
       toast(o.toAccountId ? `اتحوّل ${o.name} من ${acc?.name || ''} ✓` : `اتدفع ${o.name} من ${acc?.name || ''} ✓`);
     };
